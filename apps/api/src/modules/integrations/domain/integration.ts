@@ -6,7 +6,7 @@ export interface Account {
   timezone: string;
 }
 
-export interface GoogleAccountChoice extends Account {
+export interface AccountChoice extends Account {
   name: string;
   loginCustomerId: string | null;
 }
@@ -53,12 +53,12 @@ export function publicIntegration(row: Integration | null, activity?: { spendDay
   return { id, provider, accountId, currency, timezone, status, lastSuccessAt, lastError, nextDailyAt, leadsEnabled, leads, health };
 }
 
-export const PROVIDERS = ["META", "GOOGLE"] as const;
+export const PROVIDERS = ["META", "GOOGLE", "YANDEX"] as const;
 export type Provider = (typeof PROVIDERS)[number];
 
 export class ProviderError extends Error {
   constructor(
-    readonly code: "TOKEN" | "ACCESS" | "CURRENCY" | "PROVIDER" | "INVALID_DATA" | "CONFIGURATION" | "CONFLICT",
+    readonly code: "TOKEN" | "ACCESS" | "CURRENCY" | "UNITS" | "PROVIDER" | "INVALID_DATA" | "CONFIGURATION" | "CONFLICT",
     readonly retryAfterMs = 0,
     readonly detail = "",
     readonly provider = "Meta",

@@ -49,6 +49,7 @@ export interface ApiContainer {
   readonly shareLinks: ShareLinkUseCases;
   readonly seoWorker: ReturnType<typeof createSeoWorker>;
   readonly googleCallbackRouter: Router;
+  readonly yandexCallbackRouter: Router;
   readonly importWorker: ReturnType<typeof createImportWorker>;
   readonly leadPollWorker: ReturnType<typeof createLeadPollWorker>;
   readonly bitrix24Worker: Bitrix24Worker;
@@ -210,6 +211,7 @@ export function createContainer(): ApiContainer {
     websiteIntakeRouter: leads.websiteIntakeRouter,
     shareLinks: sharing.shareLinks,
     googleCallbackRouter: advertising.googleCallbackRouter,
+    yandexCallbackRouter: advertising.yandexCallbackRouter,
     adPreviewRouter: advertising.adPreviewRouter,
     importWorker: advertising.importWorker,
     leadPollWorker: advertising.leadPollWorker,

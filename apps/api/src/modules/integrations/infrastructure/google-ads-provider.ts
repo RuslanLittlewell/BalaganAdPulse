@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ProviderError, type Account, type GoogleAccountChoice } from "../domain/integration.js";
+import { ProviderError, type Account, type AccountChoice } from "../domain/integration.js";
 import type { ImportedCreative, ImportedEntity, ImportedMetric, ImportedResult, ImportedStatus, Snapshot } from "../domain/snapshot.js";
 import type { SnapshotSource } from "../application/import-worker.js";
 import type { GoogleCreativeSource } from "../application/ports.js";
@@ -240,7 +240,7 @@ export class GoogleAdsProvider implements SnapshotSource, GoogleCreativeSource {
     });
   }
 
-  async accounts(refreshToken: string, signal?: AbortSignal): Promise<GoogleAccountChoice[]> {
+  async accounts(refreshToken: string, signal?: AbortSignal): Promise<AccountChoice[]> {
     const access = await this.oauth.accessToken(refreshToken, signal);
     const listed = accessible.safeParse(await this.call("customers:listAccessibleCustomers", access, null, { method: "GET" }, signal));
     if (!listed.success) throw new ProviderError("INVALID_DATA", 0, "", "Google");
@@ -248,7 +248,7 @@ export class GoogleAdsProvider implements SnapshotSource, GoogleCreativeSource {
       .map((resource) => /^customers\/(\d{1,20})$/.exec(resource)?.[1])
       .filter((value): value is string => value !== undefined)
       .slice(0, MAX_ACCESSIBLE);
-    const choices = new Map<string, GoogleAccountChoice>();
+    const choices = new Map<string, AccountChoice>();
     for (const root of roots) {
       let rows: z.infer<typeof clientRow>[];
       try {

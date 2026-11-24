@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "../../src/shared/infrastructure/prisma.js";
-import { PrismaGoogleAuthorizations } from "../../src/modules/integrations/infrastructure/prisma-google-authorizations.js";
+import { PrismaSignIns } from "../../src/modules/integrations/infrastructure/prisma-sign-ins.js";
 import { PrismaImportJobs } from "../../src/modules/integrations/infrastructure/prisma-import-jobs.js";
 import { PrismaLeadPollJobs } from "../../src/modules/integrations/infrastructure/prisma-lead-poll-jobs.js";
 import { PrismaUnitOfWork } from "../../src/shared/infrastructure/prisma-unit-of-work.js";
@@ -10,7 +10,7 @@ import { signInAs } from "../helpers/auth.js";
 
 const now = new Date("2026-09-08T06:00:00Z");
 const minutes = (count: number) => new Date(now.getTime() + count * 60_000);
-const authorizations = new PrismaGoogleAuthorizations(prisma);
+const authorizations = new PrismaSignIns(prisma, "GOOGLE");
 let projectId: string;
 let userId: string;
 
@@ -27,7 +27,7 @@ describe("pending Google sign-ins", () => {
 
   it("are found until they expire", async () => {
     const opened = await open();
-    expect(await authorizations.read(opened.id, now)).toMatchObject({ id: opened.id, projectId, userId, purpose: "ADS", encryptedRefreshToken: null });
+    expect(await authorizations.read(opened.id, now)).toMatchObject({ id: opened.id, projectId, userId, purpose: "ADS", encryptedCredential: null });
     expect(await authorizations.read(opened.id, minutes(11))).toBeNull();
   });
 
@@ -39,8 +39,8 @@ describe("pending Google sign-ins", () => {
     ]);
 
     expect(results.filter(Boolean)).toHaveLength(1);
-    const stored = await prisma.googleAuthorization.findUniqueOrThrow({ where: { id: opened.id } });
-    expect(["enc-a", "enc-b"]).toContain(stored.encryptedRefreshToken);
+    const stored = await prisma.oAuthSignIn.findUniqueOrThrow({ where: { id: opened.id } });
+    expect(["enc-a", "enc-b"]).toContain(stored.encryptedCredential);
   });
 
   it("remember a Search Console purpose", async () => {
@@ -56,17 +56,17 @@ describe("pending Google sign-ins", () => {
   it("are swept away with the expired ones when another is opened", async () => {
     const stale = await open(minutes(1));
     await authorizations.open({ projectId, userId, integrationId: null, purpose: "ADS" }, minutes(5), minutes(15));
-    expect(await prisma.googleAuthorization.findUnique({ where: { id: stale.id } })).toBeNull();
+    expect(await prisma.oAuthSignIn.findUnique({ where: { id: stale.id } })).toBeNull();
   });
 
   it("go when closed and when their project goes", async () => {
     const closed = await open();
     await authorizations.close(closed.id);
-    expect(await prisma.googleAuthorization.findUnique({ where: { id: closed.id } })).toBeNull();
+    expect(await prisma.oAuthSignIn.findUnique({ where: { id: closed.id } })).toBeNull();
 
     const orphaned = await open();
     await prisma.project.delete({ where: { id: projectId } });
-    expect(await prisma.googleAuthorization.findUnique({ where: { id: orphaned.id } })).toBeNull();
+    expect(await prisma.oAuthSignIn.findUnique({ where: { id: orphaned.id } })).toBeNull();
   });
 });
 

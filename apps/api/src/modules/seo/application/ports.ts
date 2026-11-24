@@ -39,7 +39,7 @@ export interface SignInRecord {
   readonly userId: string;
   readonly integrationId: string | null;
   readonly purpose: string;
-  readonly encryptedRefreshToken: string | null;
+  readonly encryptedCredential: string | null;
 }
 
 export interface SignIns {

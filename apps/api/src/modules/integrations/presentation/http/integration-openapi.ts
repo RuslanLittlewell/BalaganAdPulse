@@ -3,7 +3,7 @@ import type { RouteDoc } from "#shared/presentation/openapi.js";
 export const metadata = z
   .object({
     id: z.uuid(),
-    provider: z.enum(["META", "GOOGLE"]),
+    provider: z.enum(["META", "GOOGLE", "YANDEX"]),
     accountId: z.string(),
     currency: z.string(),
     timezone: z.string(),
@@ -144,88 +144,30 @@ export const adPreviewDoc: RouteDoc = {
 };
 
 const customerId = z.string().regex(/^\d{1,20}$/);
-export const googleIntegrationDoc: RouteDoc = {
-  tag: "Google Ads integration",
-  tagDescription:
-    "Project editors connect Google Ads accounts by signing in with Google on the project. Each connection keeps its own credential, which is write-only.",
-  operations: [
-    {
-      method: "post",
-      path: "/:id/integrations/google/authorize",
-      summary:
-        "Start Google sign-in for a new connection, or for renewing an existing one",
-      body: z.object({ integrationId: z.uuid().optional() }),
-      bodyRequired: false,
-      success: {
-        status: 200,
-        description: "The Google consent address to send the member to",
-        schema: z.object({ url: z.url() }),
-      },
-      errors: [400, 401, 403, 404],
-    },
-    {
-      method: "get",
-      path: "/:id/integrations/google/accounts",
-      summary:
-        "List the Google Ads accounts a completed sign-in reaches and the project does not yet hold",
-      query: z.object({ authorization: z.uuid() }),
-      success: {
-        status: 200,
-        description:
-          "Accounts to choose from; empty while renewing an existing connection",
-        schema: z.object({
-          renewing: z.boolean(),
-          accounts: z.array(
-            z.object({
-              accountId: customerId,
-              name: z.string(),
-              currency: z.string(),
-              timezone: z.string(),
-              loginCustomerId: customerId.nullable(),
-            }),
-          ),
-        }),
-      },
-      errors: [400, 401, 403, 404],
-    },
-    {
-      method: "post",
-      path: "/:id/integrations/google",
-      summary:
-        "Connect the chosen account, or renew the credential of the connection the sign-in was started for; queue an import",
-      body: z.object({
-        authorization: z.uuid(),
-        accountId: customerId.optional(),
-        loginCustomerId: customerId.nullish(),
-      }),
-      success: {
-        status: 201,
-        description:
-          "Saved connection; no credential is returned. 200 when an existing connection was renewed",
-        schema: metadata,
-      },
-      errors: [400, 401, 403, 404, 409],
-    },
-  ],
-};
-export const googleCallbackDoc: RouteDoc = {
-  tag: "Google Ads integration",
-  operations: [
-    {
-      method: "get",
-      path: "/callback",
-      summary:
-        "Receive Google's answer to a sign-in and send the browser back to the project",
-      open: true,
-      query: z.object({
-        state: z.string().optional(),
-        code: z.string().optional(),
-      }),
-      success: {
-        status: 302,
-        description:
-          "Redirect to the project with the finished sign-in in the query, or google=failed",
-      },
-    },
-  ],
-};
+const yandexLogin = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9.-]{0,62}$/);
+
+function signInDoc(slug: "google" | "yandex", network: string, product: string, accountId: z.ZodType<string>, tagDescription: string): RouteDoc {
+  return {
+    tag: `${product} integration`,
+    tagDescription,
+    operations: [
+      { method: "post", path: `/:id/integrations/${slug}/authorize`, summary: `Start ${network} sign-in for a new connection, or for renewing an existing one`, body: z.object({ integrationId: z.uuid().optional() }), bodyRequired: false, success: { status: 200, description: `The ${network} consent address to send the member to`, schema: z.object({ url: z.url() }) }, errors: [400, 401, 403, 404] },
+      { method: "get", path: `/:id/integrations/${slug}/accounts`, summary: `List the ${product} accounts a completed sign-in reaches and the project does not yet hold`, query: z.object({ authorization: z.uuid() }), success: { status: 200, description: "Accounts to choose from; empty while renewing an existing connection", schema: z.object({ renewing: z.boolean(), accounts: z.array(z.object({ accountId, name: z.string(), currency: z.string(), timezone: z.string(), loginCustomerId: accountId.nullable() })) }) }, errors: [400, 401, 403, 404] },
+      { method: "post", path: `/:id/integrations/${slug}`, summary: "Connect the chosen account, or renew the credential of the connection the sign-in was started for; queue an import", body: z.object({ authorization: z.uuid(), accountId: accountId.optional(), loginCustomerId: accountId.nullish() }), success: { status: 201, description: "Saved connection; no credential is returned. 200 when an existing connection was renewed", schema: metadata }, errors: [400, 401, 403, 404, 409] },
+    ],
+  };
+}
+
+function callbackDoc(slug: "google" | "yandex", network: string, product: string): RouteDoc {
+  return {
+    tag: `${product} integration`,
+    operations: [
+      { method: "get", path: "/callback", summary: `Receive ${network}'s answer to a sign-in and send the browser back to the project`, open: true, query: z.object({ state: z.string().optional(), code: z.string().optional() }), success: { status: 302, description: `Redirect to the project with the finished sign-in in the query, or ${slug}=failed` } },
+    ],
+  };
+}
+
+export const googleIntegrationDoc = signInDoc("google", "Google", "Google Ads", customerId, "Project editors connect Google Ads accounts by signing in with Google on the project. Each connection keeps its own credential, which is write-only.");
+export const googleCallbackDoc = callbackDoc("google", "Google", "Google Ads");
+export const yandexIntegrationDoc = signInDoc("yandex", "Yandex", "Yandex Direct", yandexLogin, "Project editors connect Yandex Direct accounts, an advertiser's own or an agency's client, by signing in with a Yandex ID on the project. Each connection keeps its own credential, which is write-only.");
+export const yandexCallbackDoc = callbackDoc("yandex", "Yandex", "Yandex Direct");

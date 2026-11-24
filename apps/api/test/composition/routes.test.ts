@@ -7,6 +7,7 @@ const expectedMounts = [
   "/api/auth",
   "/api/auth/two-factor",
   "/api/integrations/google",
+  "/api/integrations/yandex",
   "/api/integrations/bitrix24",
   "/api/registration",
   "/api/trial-signups",

@@ -23,10 +23,10 @@ export function createTrafficUseCases(d: SeoDependencies) {
 
   const ownedSignIn = async (actor: ActorContext, projectId: string, id: string) => {
     const found = await d.signIns.read(id, d.clock.now());
-    if (!found || found.purpose !== "SITE_ANALYTICS" || found.projectId !== projectId || found.userId !== actor.userId || found.encryptedRefreshToken === null) {
+    if (!found || found.purpose !== "SITE_ANALYTICS" || found.projectId !== projectId || found.userId !== actor.userId || found.encryptedCredential === null) {
       throw new AppError("not-found", "Google sign-in not found");
     }
-    return { ...found, encryptedRefreshToken: found.encryptedRefreshToken };
+    return { ...found, encryptedCredential: found.encryptedCredential };
   };
 
   const audited = (actor: ActorContext, project: { id: string; clientId: string }, summary: string) =>
@@ -58,7 +58,7 @@ export function createTrafficUseCases(d: SeoDependencies) {
       if (!can(actor, "update", "integration")) throw new AppError("forbidden", "Your role may not manage integrations");
       const analytics = configured();
       const signIn = await ownedSignIn(actor, projectId, authorization);
-      const refreshToken = d.cipher.decrypt(signIn.encryptedRefreshToken, projectId);
+      const refreshToken = d.cipher.decrypt(signIn.encryptedCredential, projectId);
       const properties = await explained(async () => analytics.properties(await analytics.accessToken(refreshToken)));
       return { siteId: signIn.integrationId, properties };
     },
@@ -68,7 +68,7 @@ export function createTrafficUseCases(d: SeoDependencies) {
       const analytics = configured();
       const signIn = await ownedSignIn(actor, projectId, input.authorization);
       if (signIn.integrationId !== site.id) throw new AppError("not-found", "Google sign-in not found");
-      const refreshToken = d.cipher.decrypt(signIn.encryptedRefreshToken, projectId);
+      const refreshToken = d.cipher.decrypt(signIn.encryptedCredential, projectId);
       const { property, reachesSite } = await explained(async () => {
         const access = await analytics.accessToken(refreshToken);
         const [properties, sites] = await Promise.all([analytics.properties(access), d.console ? d.console.sites(access) : Promise.resolve(null)]);
@@ -80,7 +80,7 @@ export function createTrafficUseCases(d: SeoDependencies) {
       if (!reachesSite) throw new AppError("validation", "The Google sign-in does not reach this site", [{ code: "SITE" }]);
       if (!property) throw new AppError("validation", "The Google sign-in does not reach this property", [{ code: "PROPERTY" }]);
       const saved = await d.unitOfWork.run(async (context) => {
-        const row = await d.sites.linkAnalytics(context, site.id, { encryptedToken: signIn.encryptedRefreshToken, propertyId: property.propertyId, name: property.name }, d.clock.now());
+        const row = await d.sites.linkAnalytics(context, site.id, { encryptedToken: signIn.encryptedCredential, propertyId: property.propertyId, name: property.name }, d.clock.now());
         await audited(actor, project, `Linked Google Analytics property ${property.name} to ${siteLabel(site.siteUrl)}`)(context);
         return row;
       });

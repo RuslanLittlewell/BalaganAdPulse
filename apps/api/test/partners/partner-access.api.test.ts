@@ -127,7 +127,7 @@ describe('partner reach', () => {
     const stack = (createRoutes(createContainer()) as unknown as {stack:Layer[]}).stack;
     const patterns = [...new Set(stack.flatMap((layer, index) => {
       const mount = ROUTE_MOUNTS[index];
-      if (['docs', 'shared', 'google-callback'].includes(mount.id)) return [];
+      if (['docs', 'shared', 'google-callback', 'yandex-callback'].includes(mount.id)) return [];
       return (layer.handle?.stack ?? []).flatMap(inner => inner.route?.methods.get ? [`${mount.path}/${inner.route.path}`.replace(/\/{2,}/g, '/').replace(/(.)\/$/, '$1')] : []);
     }))];
     expect(patterns.length).toBeGreaterThan(80);

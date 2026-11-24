@@ -1,4 +1,4 @@
-import { adPreviewDoc, googleCallbackDoc, googleIntegrationDoc, integrationDoc } from "#modules/integrations/presentation/http/integration-openapi.js";
+import { adPreviewDoc, googleCallbackDoc, googleIntegrationDoc, integrationDoc, yandexCallbackDoc, yandexIntegrationDoc } from "#modules/integrations/presentation/http/integration-openapi.js";
 import { createRequire } from "node:module";
 import path from "node:path";
 import express, { Router } from "express";
@@ -105,6 +105,7 @@ export function apiDocument(): OpenApiDocument {
     { mount: mountPath("report-index"), ...reportIndexDoc },
     { mount: mountPath("integrations"), ...integrationDoc },
     { mount: mountPath("integrations"), ...googleIntegrationDoc },
+    { mount: mountPath("integrations"), ...yandexIntegrationDoc },
     { mount: mountPath("seo"), ...seoConnectionDoc },
     { mount: mountPath("seo"), ...seoReadDoc },
     { mount: mountPath("seo"), ...seoAuditDoc },
@@ -112,6 +113,7 @@ export function apiDocument(): OpenApiDocument {
     { mount: mountPath("website-keys"), ...websiteKeyDoc },
     { mount: mountPath("website-intake"), ...websiteIntakeDoc },
     { mount: mountPath("google-callback"), ...googleCallbackDoc },
+    { mount: mountPath("yandex-callback"), ...yandexCallbackDoc },
     { mount: mountPath("bitrix24-webhook"), ...bitrix24WebhookDoc },
     { mount: mountPath("bitrix24"), ...bitrix24Doc },
     { mount: mountPath("ad-previews"), ...adPreviewDoc },

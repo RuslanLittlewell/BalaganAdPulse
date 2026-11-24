@@ -172,7 +172,9 @@ export function createIntegrationUseCases(d: IntegrationDependencies) {
           project,
           found.provider === "GOOGLE"
             ? "Disconnected Google Ads account"
-            : "Disconnected Meta advertising account",
+            : found.provider === "YANDEX"
+              ? "Disconnected Yandex Direct account"
+              : "Disconnected Meta advertising account",
         )(context);
       });
     },

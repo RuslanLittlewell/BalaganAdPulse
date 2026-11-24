@@ -22,22 +22,26 @@ full access; test access works with the sandbox only.
 
 **Non-Goals:**
 
-- Metrica goals as separate result types, and goal names. The sign-in asks for Metrica read access
-  as optional now, so that change will not need every connection to sign in again.
+- Metrica goals as separate result types, and goal names. Metrica will be its own connection with
+  its own sign-in, as Google Analytics is beside Google Ads, so the Direct sign-in does not ask for
+  Metrica access.
 - Direct leads, the search query report, editing campaigns.
 
 ## Decisions
 
 - **Sign-in.** Authorization code flow at `oauth.yandex.ru/authorize` with `state` set to the
-  pending record's id, `force_confirm=yes` so the member picks which Yandex ID to use, scope
-  `direct:api` and optional scope `metrika:read`. The callback, at
+  pending record's id, `force_confirm=yes` so the member picks which Yandex ID to use, and scope
+  `direct:api` alone. The callback, at
   `/api/integrations/yandex/callback` unless configured otherwise, exchanges the code at
   `oauth.yandex.ru/token` with the client id and secret in a Basic header. Then come the account
   choice and the connection, as for Google, with the same lifetimes (ten minutes to sign in,
   thirty to choose).
 - **One pending sign-in table.** `google_authorization` becomes `oauth_sign_in` with a `provider`
-  column, and its credential column a provider-neutral name. A sign-in is read only for its
-  provider, so a Yandex state cannot complete a Google sign-in. Pending rows live minutes, so the
+  column, and its credential column a provider-neutral name. The `purpose` column that the
+  Search Console and site analytics sign-ins added stays as it is: Google sign-ins keep `ADS`,
+  `SEARCH_CONSOLE` or `SITE_ANALYTICS`, and a Yandex sign-in is always `ADS`. A sign-in is read
+  only for its provider, so a Yandex state cannot complete a Google sign-in, and the Google
+  callback keeps telling its purposes apart as it does today. Pending rows live minutes, so the
   migration renames in place, and existing rows get `GOOGLE`. A second, copied table was rejected
   because the record's rules (single use, owner, expiry) would be duplicated.
 - **Credential.** Yandex returns an access token and a refresh token with the same long lifetime

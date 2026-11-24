@@ -141,12 +141,12 @@ imported data, and in-flight work MUST NOT commit afterwards.
 
 Each Yandex connection SHALL have its own panel with a refresh control, the last successful
 synchronization time and safe failure feedback, following the rules of a Meta panel, with all copy
-in Russian. In the campaign tabs a Yandex connection SHALL be named `Яндекс · account`, where the
+in Russian. In the campaign tabs a Yandex connection SHALL be named `Яндекс Директ · account`, where the
 account is the advertiser's login, and SHALL list only the campaigns imported from it.
 
 #### Scenario: A Google and a Yandex account
 - **WHEN** a project has one Google and one Yandex connection
-- **THEN** two tabs appear, Google · account and Яндекс · account, each listing its own campaigns
+- **THEN** two tabs appear, Google Ads · account and Яндекс Директ · account, each listing its own campaigns
 
 #### Scenario: Manual refresh
 - **WHEN** an authorized member refreshes a Yandex connection

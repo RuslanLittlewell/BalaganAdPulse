@@ -62,10 +62,10 @@ export function createImportWorker(d: {
       });
     } catch (error) {
       if (error instanceof ProviderError) {
-        console.error(`${job.provider} import failed:`, error.code, error.detail);
+        console.error(`${job.provider} import of connection ${job.id} failed:`, error.code, error.detail);
       } else {
         console.error(
-          `${job.provider} import failed unexpectedly:`,
+          `${job.provider} import of connection ${job.id} failed unexpectedly:`,
           error instanceof Error ? error.message : error,
         );
       }

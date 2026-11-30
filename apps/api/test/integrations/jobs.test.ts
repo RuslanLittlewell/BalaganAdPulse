@@ -74,6 +74,18 @@ it("records an ad set's optimization goal and refreshes it on the next import", 
   await jobs.complete(job, second, now);
   expect((await prisma.adSet.findFirstOrThrow({ where: { externalId: "102" } })).optimizationGoal).toBe("PROFILE_VISIT");
 });
+it("stores an archived ad Meta reported figures for as ended, with its figures", async () => {
+  const job = (await jobs.claim(now))!;
+  const data = snapshot();
+  data.ads.push({ id: "104", parentId: "102", name: "Archived ad", status: "ENDED" });
+  data.adMetrics.push({ externalId: "104", date: "2026-08-20", spend: "0.0100", impressions: 5, reach: 5, clicks: 0, conversions: 0, results: 0, revenue: "0" });
+  expect(await jobs.complete(job, data, now)).toBe(true);
+  const archived = await prisma.ad.findFirstOrThrow({ where: { externalId: "104" } });
+  expect(archived.status).toBe("ENDED");
+  const figures = await prisma.adDailyMetric.findUniqueOrThrow({ where: { adId_date: { adId: archived.id, date: new Date("2026-08-20") } } });
+  expect(String(figures.spend)).toBe("0.01");
+  expect(figures.impressions).toBe(5);
+});
 it("rolls back all changes on foreign external IDs or invalid hierarchy", async () => {
   const other = await seedProject("unused", "Other");
   await prisma.campaign.create({ data: { projectId: other.projectId, name: "Private", channel: "META", externalId: "101", position: 0 } });
@@ -83,8 +95,15 @@ it("rolls back all changes on foreign external IDs or invalid hierarchy", async 
   await prisma.campaign.deleteMany();
   const invalid = snapshot();
   invalid.ads[0].parentId = "missing";
-  await expect(jobs.complete(job, invalid, now)).rejects.toMatchObject({ code: "INVALID_DATA" });
+  await expect(jobs.complete(job, invalid, now)).rejects.toMatchObject({ code: "INVALID_DATA", detail: "ad 103 names unknown ad set missing" });
   expect(await prisma.campaign.count()).toBe(0);
+});
+it("names the object a figure row points at when the snapshot does not list it", async () => {
+  const job = (await jobs.claim(now))!;
+  const orphaned = snapshot();
+  orphaned.adMetrics.push({ ...orphaned.adMetrics[0], externalId: "52542554380317" });
+  await expect(jobs.complete(job, orphaned, now)).rejects.toMatchObject({ code: "INVALID_DATA", detail: "ad figures name unknown ad 52542554380317" });
+  expect(await prisma.ad.count()).toBe(0);
 });
 it("does not commit after replacement, disconnect, or currency changes", async () => {
   const job = (await jobs.claim(now))!;

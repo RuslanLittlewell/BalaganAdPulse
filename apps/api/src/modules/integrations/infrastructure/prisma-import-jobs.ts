@@ -51,7 +51,7 @@ export class PrismaImportJobs implements ImportJobs {
         const adIds = new Map<string, string>();
         let campaignPosition = (await tx.campaign.aggregate({ where: { projectId: job.projectId }, _max: { position: true } }))._max.position ?? -1;
         for (const row of snapshot.campaigns) {
-          if (campaignIds.has(row.id)) throw new ProviderError("INVALID_DATA");
+          if (campaignIds.has(row.id)) throw new ProviderError("INVALID_DATA", 0, `campaign ${row.id} is listed twice`);
           const existing = await tx.campaign.findUnique({ where: { channel_externalId: { channel, externalId: row.id } } });
           if (existing && existing.projectId !== job.projectId) throw new ProviderError("CONFLICT");
           const data = {
@@ -63,7 +63,8 @@ export class PrismaImportJobs implements ImportJobs {
         }
         for (const row of snapshot.adSets) {
           const campaignId = campaignIds.get(row.parentId ?? "");
-          if (!campaignId || adSetIds.has(row.id)) throw new ProviderError("INVALID_DATA");
+          if (!campaignId) throw new ProviderError("INVALID_DATA", 0, `ad set ${row.id} names unknown campaign ${row.parentId}`);
+          if (adSetIds.has(row.id)) throw new ProviderError("INVALID_DATA", 0, `ad set ${row.id} is listed twice`);
           const existing = await tx.adSet.findFirst({ where: { campaignId, externalId: row.id } });
           const data = { name: row.name, status: row.status, optimizationGoal: row.optimizationGoal ?? null };
           const position = existing?.position ?? ((await tx.adSet.aggregate({ where: { campaignId }, _max: { position: true } }))._max.position ?? -1) + 1;
@@ -72,24 +73,25 @@ export class PrismaImportJobs implements ImportJobs {
         }
         for (const row of snapshot.ads) {
           const adSetId = adSetIds.get(row.parentId ?? "");
-          if (!adSetId || adIds.has(row.id)) throw new ProviderError("INVALID_DATA");
+          if (!adSetId) throw new ProviderError("INVALID_DATA", 0, `ad ${row.id} names unknown ad set ${row.parentId}`);
+          if (adIds.has(row.id)) throw new ProviderError("INVALID_DATA", 0, `ad ${row.id} is listed twice`);
           const existing = await tx.ad.findFirst({ where: { adSetId, externalId: row.id } });
           const data = { name: row.name, status: row.status };
           const position = existing?.position ?? ((await tx.ad.aggregate({ where: { adSetId }, _max: { position: true } }))._max.position ?? -1) + 1;
           const saved = existing ? await tx.ad.update({ where: { id: existing.id }, data }) : await tx.ad.create({ data: { ...data, adSetId, externalId: row.id, position } });
           adIds.set(row.id, saved.id);
         }
-        const resolve = (ids: Map<string, string>, row: { externalId: string }) => {
+        const resolve = (ids: Map<string, string>, row: { externalId: string }, level: string) => {
           const id = ids.get(row.externalId);
-          if (!id) throw new ProviderError("INVALID_DATA");
+          if (!id) throw new ProviderError("INVALID_DATA", 0, `${level} figures name unknown ${level} ${row.externalId}`);
           return id;
         };
-        const campaignMetrics = snapshot.campaignMetrics.map((row) => ({ ...metricData(row, now), campaignId: resolve(campaignIds, row) }));
-        const adSetMetrics = snapshot.adSetMetrics.map((row) => ({ ...metricData(row, now), adSetId: resolve(adSetIds, row) }));
-        const adMetrics = snapshot.adMetrics.map((row) => ({ ...metricData(row, now), adId: resolve(adIds, row) }));
-        const campaignResults = (snapshot.campaignResults ?? []).map((row) => ({ ...resultData(row, now), campaignId: resolve(campaignIds, row) }));
-        const adSetResults = (snapshot.adSetResults ?? []).map((row) => ({ ...resultData(row, now), adSetId: resolve(adSetIds, row) }));
-        const adResults = (snapshot.adResults ?? []).map((row) => ({ ...resultData(row, now), adId: resolve(adIds, row) }));
+        const campaignMetrics = snapshot.campaignMetrics.map((row) => ({ ...metricData(row, now), campaignId: resolve(campaignIds, row, "campaign") }));
+        const adSetMetrics = snapshot.adSetMetrics.map((row) => ({ ...metricData(row, now), adSetId: resolve(adSetIds, row, "ad set") }));
+        const adMetrics = snapshot.adMetrics.map((row) => ({ ...metricData(row, now), adId: resolve(adIds, row, "ad") }));
+        const campaignResults = (snapshot.campaignResults ?? []).map((row) => ({ ...resultData(row, now), campaignId: resolve(campaignIds, row, "campaign") }));
+        const adSetResults = (snapshot.adSetResults ?? []).map((row) => ({ ...resultData(row, now), adSetId: resolve(adSetIds, row, "ad set") }));
+        const adResults = (snapshot.adResults ?? []).map((row) => ({ ...resultData(row, now), adId: resolve(adIds, row, "ad") }));
         const date = { gte: new Date(`${snapshot.from}T00:00:00Z`), lte: new Date(`${snapshot.to}T00:00:00Z`) };
         await tx.campaignDailyMetric.deleteMany({ where: { campaignId: { in: [...campaignIds.values()] }, date } });
         await tx.adSetDailyMetric.deleteMany({ where: { adSetId: { in: [...adSetIds.values()] }, date } });

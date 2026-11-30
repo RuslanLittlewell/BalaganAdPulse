@@ -3,7 +3,7 @@ import { createImportWorker } from "../../src/modules/integrations/application/i
 import { ProviderError, type Integration } from "../../src/modules/integrations/domain/integration.js";
 import type { Snapshot } from "../../src/modules/integrations/domain/snapshot.js";
 const now = new Date("2026-09-08T06:00:00Z");
-const job: Integration = { provider: "META", loginCustomerId: null, projectId: "p", accountId: "123", encryptedToken: "encrypted", currency: "USD", timezone: "UTC", revision: "v1", status: "RUNNING", leaseOwner: "owner", leaseUntil: new Date(now.getTime() + 180_000), queuedAt: null, nextDailyAt: now, retryCount: 0, lastSuccessAt: null, lastError: null };
+const job: Integration = { id: "connection-1", provider: "META", loginCustomerId: null, projectId: "p", accountId: "123", encryptedToken: "encrypted", currency: "USD", timezone: "UTC", revision: "v1", status: "RUNNING", leaseOwner: "owner", leaseUntil: new Date(now.getTime() + 180_000), queuedAt: null, nextDailyAt: now, retryCount: 0, lastSuccessAt: null, lastError: null };
 const data: Snapshot = { from: "2026-08-09", to: "2026-09-07", campaigns: [], adSets: [], ads: [], campaignMetrics: [], adSetMetrics: [], adMetrics: [] };
 const dependencies = () => {
   const source = { snapshot: vi.fn().mockResolvedValue(data) };
@@ -78,7 +78,7 @@ it("reports the reason an unexpected failure was recorded as a provider error", 
 
   expect(d.jobs.fail).toHaveBeenCalledWith(job, expect.objectContaining({ code: "PROVIDER" }), now);
   expect(reported).toHaveBeenCalledWith(
-    "META import failed unexpectedly:",
+    "META import of connection connection-1 failed unexpectedly:",
     "adCreative is undefined",
   );
   await worker.stop();
@@ -94,7 +94,7 @@ it("reports what the provider answered when it records a provider failure", asyn
   await vi.advanceTimersByTimeAsync(0);
 
   expect(reported).toHaveBeenCalledWith(
-    "META import failed:",
+    "META import of connection connection-1 failed:",
     "PROVIDER",
     "http 400, code 17, type OAuthException",
   );

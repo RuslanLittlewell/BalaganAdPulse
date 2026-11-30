@@ -144,6 +144,44 @@ function describe(adExternalId: string, row: unknown): PendingCreative[] {
 
 const statuses: Record<string, ImportedStatus> = { ACTIVE: "ACTIVE", PAUSED: "PAUSED", CAMPAIGN_PAUSED: "PAUSED", ADSET_PAUSED: "PAUSED", ARCHIVED: "ENDED", DELETED: "ENDED", DISAPPROVED: "REJECTED", PENDING_REVIEW: "LEARNING", PREAPPROVED: "LEARNING", PENDING_BILLING_INFO: "LEARNING", IN_PROCESS: "LEARNING", WITH_ISSUES: "REJECTED" };
 
+type Edge = "campaigns" | "adsets" | "ads";
+const ENTITY_FIELDS: Record<Edge, string> = {
+  campaigns: "id,name,effective_status,objective",
+  adsets: "id,name,effective_status,campaign_id,optimization_goal",
+  ads: "id,name,effective_status,adset_id",
+};
+
+function toEntity(edge: Edge, row: unknown): ImportedEntity {
+  const result = entity.safeParse(row);
+  if (!result.success) throw new ProviderError("INVALID_DATA", 0, `${edge} row does not match`);
+  const value = result.data;
+  if (!Object.hasOwn(statuses, value.effective_status)) throw new ProviderError("INVALID_DATA", 0, `${edge} ${value.id} has unknown status ${value.effective_status}`);
+  const parentId = edge === "adsets" ? value.campaign_id : value.adset_id;
+  if (edge !== "campaigns" && !parentId) throw new ProviderError("INVALID_DATA", 0, `${edge} ${value.id} names no parent`);
+  return { id: value.id, name: value.name, status: statuses[value.effective_status], parentId, objective: value.objective, optimizationGoal: value.optimization_goal };
+}
+
+type Hierarchy = Omit<Snapshot, "from" | "to">;
+
+function unknownIds(known: readonly ImportedEntity[], named: readonly (string | undefined)[]): string[] {
+  const ids = new Set(known.map((row) => row.id));
+  return [...new Set(named.filter((id): id is string => id !== undefined && !ids.has(id)))];
+}
+
+function prune(found: Hierarchy): Hierarchy {
+  const campaignIds = new Set(found.campaigns.map((row) => row.id));
+  const adSets = found.adSets.filter((row) => campaignIds.has(row.parentId ?? ""));
+  const adSetIds = new Set(adSets.map((row) => row.id));
+  const ads = found.ads.filter((row) => adSetIds.has(row.parentId ?? ""));
+  const adIds = new Set(ads.map((row) => row.id));
+  return {
+    campaigns: found.campaigns, adSets, ads,
+    campaignMetrics: found.campaignMetrics.filter((row) => campaignIds.has(row.externalId)),
+    adSetMetrics: found.adSetMetrics.filter((row) => adSetIds.has(row.externalId)),
+    adMetrics: found.adMetrics.filter((row) => adIds.has(row.externalId)),
+  };
+}
+
 export class GraphProvider implements AccountProvider {
   constructor(private readonly version = "v22.0", private readonly fetcher: typeof fetch = fetch, private readonly requestTimeoutMs = 30_000) {}
 
@@ -207,19 +245,46 @@ export class GraphProvider implements AccountProvider {
     return { accountId, currency: result.data.currency, timezone: result.data.timezone_name };
   }
 
-  private async entities(accountId: string, token: string, edge: "campaigns" | "adsets" | "ads", signal?: AbortSignal): Promise<ImportedEntity[]> {
-    const parent = edge === "adsets" ? "campaign_id,optimization_goal" : edge === "ads" ? "adset_id" : "objective";
-    const rows = await this.pages(`act_${accountId}/${edge}`, token, { fields: `id,name,effective_status,${parent}` }, signal);
-    return rows.map((row) => {
-      const result = entity.safeParse(row);
-      if (!result.success || !Object.hasOwn(statuses, result.data.effective_status)) throw new ProviderError("INVALID_DATA");
-      const value = result.data;
-      const parentId = edge === "adsets" ? value.campaign_id : value.adset_id;
-      if (edge !== "campaigns" && !parentId) throw new ProviderError("INVALID_DATA");
-      return { id: value.id, name: value.name, status: statuses[value.effective_status], parentId, objective: value.objective, optimizationGoal: value.optimization_goal };
-    });
+  private async entities(accountId: string, token: string, edge: Edge, signal?: AbortSignal): Promise<ImportedEntity[]> {
+    const rows = await this.pages(`act_${accountId}/${edge}`, token, { fields: ENTITY_FIELDS[edge] }, signal);
+    return rows.map((row) => toEntity(edge, row));
   }
   campaigns(accountId: string, token: string, signal?: AbortSignal) { return this.entities(accountId, token, "campaigns", signal); }
+
+  private async lookup(edge: Edge, ids: readonly string[], token: string, signal?: AbortSignal): Promise<{ found: ImportedEntity[]; refused: string[] }> {
+    const found: ImportedEntity[] = [];
+    const refused: string[] = [];
+    for (const id of ids) {
+      try {
+        const row = toEntity(edge, await this.request(id, token, { fields: ENTITY_FIELDS[edge] }, signal));
+        if (row.id !== id) throw new ProviderError("INVALID_DATA");
+        found.push(row);
+      } catch (error) {
+        if (!(error instanceof ProviderError) || error.code !== "INVALID_DATA") throw error;
+        refused.push(id);
+      }
+    }
+    return { found, refused };
+  }
+
+  private async recover(accountId: string, token: string, listed: Hierarchy, signal?: AbortSignal): Promise<Hierarchy> {
+    const refused: string[] = [];
+    const extend = async (edge: Edge, known: ImportedEntity[], named: readonly (string | undefined)[]) => {
+      const looked = await this.lookup(edge, unknownIds(known, named), token, signal);
+      refused.push(...looked.refused);
+      return [...known, ...looked.found];
+    };
+    const ads = await extend("ads", listed.ads, listed.adMetrics.map((row) => row.externalId));
+    const adSets = await extend("adsets", listed.adSets, [...listed.adSetMetrics.map((row) => row.externalId), ...ads.map((row) => row.parentId)]);
+    const campaigns = await extend("campaigns", listed.campaigns, [...listed.campaignMetrics.map((row) => row.externalId), ...adSets.map((row) => row.parentId)]);
+    const kept = prune({ ...listed, campaigns, adSets, ads });
+    if (refused.length > 0) {
+      const keptIds = new Set([...kept.adSets, ...kept.ads].map((row) => row.id));
+      const dropped = [...adSets, ...ads].filter((row) => !keptIds.has(row.id)).map((row) => row.id);
+      console.warn(`Meta import of account ${accountId} left out objects Meta would not return:`, refused.join(", "), "and under them:", dropped.join(", ") || "none");
+    }
+    return kept;
+  }
 
   async preview(adExternalId: string, token: string, signal?: AbortSignal): Promise<string | null> {
     try {
@@ -307,16 +372,17 @@ export class GraphProvider implements AccountProvider {
     const seen = new Set<string>();
     return rows.map((row) => {
       const parsed = metric.safeParse(row);
-      if (!parsed.success) throw new ProviderError("INVALID_DATA");
+      if (!parsed.success) throw new ProviderError("INVALID_DATA", 0, `${level} figures row does not match`);
       const data = parsed.data;
       const externalId = data[`${level}_id`];
-      if (!externalId || data.date_start < from || data.date_start > to) throw new ProviderError("INVALID_DATA");
+      if (!externalId) throw new ProviderError("INVALID_DATA", 0, `${level} figures row names no ${level}`);
       const key = `${externalId}/${data.date_start}`;
-      if (seen.has(key)) throw new ProviderError("INVALID_DATA");
+      if (data.date_start < from || data.date_start > to) throw new ProviderError("INVALID_DATA", 0, `${level} figures ${key} fall outside ${from}..${to}`);
+      if (seen.has(key)) throw new ProviderError("INVALID_DATA", 0, `${level} figures ${key} repeat`);
       seen.add(key);
       const conversions = count.safeParse(data.actions.find((item) => item.action_type === "lead")?.value ?? "0");
       const revenue = money.safeParse(data.action_values.find((item) => item.action_type === "purchase")?.value ?? "0");
-      if (!conversions.success || !revenue.success) throw new ProviderError("INVALID_DATA");
+      if (!conversions.success || !revenue.success) throw new ProviderError("INVALID_DATA", 0, `${level} figures ${key} carry an invalid lead or purchase value`);
       return { externalId, date: data.date_start, spend: data.spend, impressions: data.impressions, reach: data.reach, clicks: data.clicks, conversions: conversions.data, results: results.get(key) ?? 0, revenue: revenue.data };
     });
   }
@@ -326,11 +392,11 @@ export class GraphProvider implements AccountProvider {
     const found = new Map<string, number>();
     for (const row of rows) {
       const parsed = resultRow.safeParse(row);
-      if (!parsed.success) throw new ProviderError("INVALID_DATA");
+      if (!parsed.success) throw new ProviderError("INVALID_DATA", 0, `${level} results row does not match`);
       const externalId = parsed.data[`${level}_id`];
-      if (!externalId) throw new ProviderError("INVALID_DATA");
+      if (!externalId) throw new ProviderError("INVALID_DATA", 0, `${level} results row names no ${level}`);
       const key = `${externalId}/${parsed.data.date_start}`;
-      if (found.has(key)) throw new ProviderError("INVALID_DATA");
+      if (found.has(key)) throw new ProviderError("INVALID_DATA", 0, `${level} results ${key} repeat`);
       found.set(key, resultsOf(parsed.data.results));
     }
     return found;
@@ -406,6 +472,7 @@ export class GraphProvider implements AccountProvider {
     const campaignMetrics = await this.metrics(accountId, token, "campaign", from, to, signal);
     const adSetMetrics = await this.metrics(accountId, token, "adset", from, to, signal);
     const adMetrics = await this.metrics(accountId, token, "ad", from, to, signal);
-    return { from, to, campaigns, adSets, ads, campaignMetrics, adSetMetrics, adMetrics };
+    const hierarchy = await this.recover(accountId, token, { campaigns, adSets, ads, campaignMetrics, adSetMetrics, adMetrics }, signal);
+    return { from, to, ...hierarchy };
   }
 }

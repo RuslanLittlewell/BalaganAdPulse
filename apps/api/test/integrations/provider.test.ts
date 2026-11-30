@@ -3,6 +3,12 @@ import { GraphProvider } from "../../src/modules/integrations/infrastructure/gra
 import { AesCredentialCipher } from "../../src/modules/integrations/infrastructure/credential-cipher.js";
 import { nextMorning } from "../../src/modules/integrations/application/schedule.js";
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const hierarchy = (url: URL) => {
+  if (url.pathname.endsWith("/campaigns")) return json({ data: [{ id: "1", name: "Campaign", effective_status: "ACTIVE" }] });
+  if (url.pathname.endsWith("/adsets")) return json({ data: [{ id: "2", name: "Set", effective_status: "ACTIVE", campaign_id: "1" }] });
+  if (url.pathname.endsWith("/ads")) return json({ data: [{ id: "3", name: "Ad", effective_status: "ACTIVE", adset_id: "2" }] });
+  return json({ data: [] });
+};
 it("uses the guide endpoint with exactly one act prefix and fixed-origin cursor pagination", async () => {
   const fetcher = vi.fn().mockResolvedValueOnce(json({ data: [{ id: "1", name: "One", effective_status: "ACTIVE" }], paging: { next: "https://evil.invalid/?access_token=secret", cursors: { after: "next" } } })).mockResolvedValueOnce(json({ data: [] }));
   const provider = new GraphProvider("v22.0", fetcher);
@@ -19,7 +25,7 @@ it("requests daily Insights at each level and maps aggregate actions without dou
   const fetcher = vi.fn(async (url: URL) => {
     if (url.pathname.endsWith("/act_123")) return json({ account_id: "123", currency: "USD", timezone_name: "America/Los_Angeles" });
     if (url.pathname.endsWith("/insights")) return json({ data: [{ campaign_id: "1", adset_id: "2", ad_id: "3", date_start: "2026-09-06", spend: "1.2345", impressions: "10", reach: "8", clicks: "2", actions: [{ action_type: "lead", value: "2" }, { action_type: "onsite_conversion.lead_grouped", value: "2" }], action_values: [{ action_type: "purchase", value: "12.3456" }] }] });
-    return json({ data: [] });
+    return hierarchy(url);
   });
   const provider = new GraphProvider("v22.0", fetcher);
   const data = await provider.snapshot("123", "secret", "USD", new Date("2026-09-08T01:00:00Z"));
@@ -34,7 +40,7 @@ it("requests daily Insights at each level and maps aggregate actions without dou
 const insightsReturning = (row: Record<string, unknown>) => vi.fn(async (url: URL) => {
   if (url.pathname.endsWith("/act_123")) return json({ account_id: "123", currency: "USD", timezone_name: "America/Los_Angeles" });
   if (url.pathname.endsWith("/insights")) return json({ data: [{ campaign_id: "1", adset_id: "2", ad_id: "3", date_start: "2026-09-06", spend: "220.58", ...row }] });
-  return json({ data: [] });
+  return hierarchy(url);
 });
 const snapshotOf = (fetcher: ReturnType<typeof insightsReturning>) =>
   new GraphProvider("v22.0", fetcher).snapshot("123", "secret", "USD", new Date("2026-09-08T01:00:00Z"));
@@ -82,7 +88,7 @@ it("takes the default attribution of every indicator and rounds a fractional res
 it("joins results to the figures of the same entity and day", async () => {
   const fetcher = vi.fn(async (url: URL) => {
     if (url.pathname.endsWith("/act_123")) return json({ account_id: "123", currency: "USD", timezone_name: "America/Los_Angeles" });
-    if (!url.pathname.endsWith("/insights")) return json({ data: [] });
+    if (!url.pathname.endsWith("/insights")) return hierarchy(url);
     const day = (date: string) => ({ campaign_id: "1", adset_id: "2", ad_id: "3", date_start: date });
     if ((url.searchParams.get("fields") ?? "").includes("spend")) {
       return json({ data: [{ ...day("2026-09-05"), spend: "10" }, { ...day("2026-09-06"), spend: "20" }] });
@@ -142,4 +148,80 @@ it("does not repeat campaign_id in campaign Insights fields accepted by Meta", a
   await expect(new GraphProvider("v22.0", fetcher).snapshot("123", "synthetic-token", "USD", new Date("2026-09-08T12:00:00Z"))).resolves.toMatchObject({ campaignMetrics: [], adSetMetrics: [], adMetrics: [] });
   const insights = fetcher.mock.calls.map(([url]) => url).filter((url) => url.pathname.endsWith("/insights"));
   expect(insights).toHaveLength(6);
+});
+const delivered = (level: string | null, ids: { adSetId: string; adId: string }) => {
+  const row = (adSetId: string, adId: string) => ({ campaign_id: "1", adset_id: adSetId, ad_id: adId, date_start: "2026-09-06", spend: "0.01", impressions: "5" });
+  if (level === "campaign") return [row("2", "3")];
+  if (level === "adset") return ids.adSetId === "2" ? [row("2", "3")] : [row("2", "3"), row(ids.adSetId, ids.adId)];
+  return [row("2", "3"), row(ids.adSetId, ids.adId)];
+};
+const accountWithArchived = (ids: { adSetId: string; adId: string }, objects: Record<string, () => Response>) => vi.fn(async (url: URL) => {
+  if (url.pathname.endsWith("/act_123")) return json({ account_id: "123", currency: "USD", timezone_name: "UTC" });
+  if (url.pathname.endsWith("/insights")) return json({ data: delivered(url.searchParams.get("level"), ids) });
+  if (url.pathname.includes("/act_123/")) return hierarchy(url);
+  const object = objects[url.pathname.split("/").at(-1)!];
+  return object ? object() : json({ error: { code: 100, error_subcode: 33, type: "GraphMethodException" } }, 400);
+});
+const lookedUp = (fetcher: ReturnType<typeof accountWithArchived>) =>
+  fetcher.mock.calls.map(([url]) => url).filter((url) => !url.pathname.includes("act_123")).map((url) => [url.pathname, url.searchParams.get("fields")]);
+it("reads an ad that delivered and was archived by its ID and imports it as ended with its figures", async () => {
+  const fetcher = accountWithArchived({ adSetId: "2", adId: "4" }, {
+    "4": () => json({ id: "4", name: "Archived ad", effective_status: "ARCHIVED", adset_id: "2" }),
+  });
+  const data = await new GraphProvider("v22.0", fetcher).snapshot("123", "secret", "USD", new Date("2026-09-08T01:00:00Z"));
+  expect(data.ads).toContainEqual(expect.objectContaining({ id: "4", name: "Archived ad", status: "ENDED", parentId: "2" }));
+  expect(data.adMetrics.map((row) => row.externalId)).toEqual(["3", "4"]);
+  expect(lookedUp(fetcher)).toEqual([["/v22.0/4", "id,name,effective_status,adset_id"]]);
+});
+it("reads the archived ad set of an archived ad and imports both under the listed campaign", async () => {
+  const fetcher = accountWithArchived({ adSetId: "5", adId: "4" }, {
+    "4": () => json({ id: "4", name: "Archived ad", effective_status: "ARCHIVED", adset_id: "5" }),
+    "5": () => json({ id: "5", name: "Archived set", effective_status: "ARCHIVED", campaign_id: "1", optimization_goal: "LEAD_GENERATION" }),
+  });
+  const data = await new GraphProvider("v22.0", fetcher).snapshot("123", "secret", "USD", new Date("2026-09-08T01:00:00Z"));
+  expect(data.adSets).toContainEqual(expect.objectContaining({ id: "5", status: "ENDED", parentId: "1", optimizationGoal: "LEAD_GENERATION" }));
+  expect(data.ads).toContainEqual(expect.objectContaining({ id: "4", status: "ENDED", parentId: "5" }));
+  expect(data.adSetMetrics.map((row) => row.externalId)).toEqual(["2", "5"]);
+  expect(lookedUp(fetcher).map(([path]) => path)).toEqual(["/v22.0/4", "/v22.0/5"]);
+});
+it("leaves out an ad Meta will not return, with its figures, and imports the rest of the account", async () => {
+  const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const fetcher = accountWithArchived({ adSetId: "2", adId: "4" }, {});
+  const data = await new GraphProvider("v22.0", fetcher).snapshot("123", "secret", "USD", new Date("2026-09-08T01:00:00Z"));
+  expect(data.ads.map((row) => row.id)).toEqual(["3"]);
+  expect(data.adMetrics.map((row) => row.externalId)).toEqual(["3"]);
+  expect(data.campaignMetrics).toHaveLength(1);
+  expect(warned).toHaveBeenCalledWith(expect.stringContaining("account 123"), "4", "and under them:", "none");
+  warned.mockRestore();
+});
+it("leaves out the ads of an ad set Meta will not return", async () => {
+  const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const fetcher = accountWithArchived({ adSetId: "5", adId: "4" }, {
+    "4": () => json({ id: "4", name: "Archived ad", effective_status: "ARCHIVED", adset_id: "5" }),
+  });
+  const data = await new GraphProvider("v22.0", fetcher).snapshot("123", "secret", "USD", new Date("2026-09-08T01:00:00Z"));
+  expect(data.adSets.map((row) => row.id)).toEqual(["2"]);
+  expect(data.ads.map((row) => row.id)).toEqual(["3"]);
+  expect(data.adSetMetrics.map((row) => row.externalId)).toEqual(["2"]);
+  expect(data.adMetrics.map((row) => row.externalId)).toEqual(["3"]);
+  expect(warned).toHaveBeenCalledWith(expect.stringContaining("account 123"), "5", "and under them:", "4");
+  warned.mockRestore();
+});
+it("fails the snapshot when Meta rejects the token while reading a missing object", async () => {
+  const fetcher = accountWithArchived({ adSetId: "2", adId: "4" }, {
+    "4": () => json({ error: { code: 190, type: "OAuthException" } }, 400),
+  });
+  await expect(new GraphProvider("v22.0", fetcher).snapshot("123", "secret", "USD", new Date("2026-09-08T01:00:00Z")))
+    .rejects.toMatchObject({ code: "TOKEN" });
+});
+it("reads nothing by ID when the lists name every object the figures name", async () => {
+  const fetcher = accountWithArchived({ adSetId: "2", adId: "3" }, {});
+  fetcher.mockImplementation(async (url: URL) => {
+    if (url.pathname.endsWith("/act_123")) return json({ account_id: "123", currency: "USD", timezone_name: "UTC" });
+    if (url.pathname.endsWith("/insights")) return json({ data: [{ campaign_id: "1", adset_id: "2", ad_id: "3", date_start: "2026-09-06", spend: "1" }] });
+    return hierarchy(url);
+  });
+  const data = await new GraphProvider("v22.0", fetcher).snapshot("123", "secret", "USD", new Date("2026-09-08T01:00:00Z"));
+  expect(data.adMetrics).toHaveLength(1);
+  expect(lookedUp(fetcher)).toEqual([]);
 });

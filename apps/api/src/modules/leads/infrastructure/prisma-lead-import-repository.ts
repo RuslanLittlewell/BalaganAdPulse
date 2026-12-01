@@ -6,6 +6,7 @@ import type { ImportedLeadWrite, LeadImportRepository } from '../application/lea
 import { phoneDigitsOf } from '../domain/crm-record.js';
 import { placementOf } from '../domain/lead.js';
 import { leadNameOf } from '../domain/website-intake.js';
+import { linkTaggedAds } from './tagged-ad-links.js';
 
 const BATCH = 1000;
 
@@ -72,6 +73,10 @@ export class PrismaLeadImportRepository implements LeadImportRepository {
 
   async lock(context: TransactionContext, orgId: string, projectId: string) {
     await this.client(context).$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${orgId + ':' + projectId}, 0))`;
+  }
+
+  async linkTaggedAds(context: TransactionContext, projectId: string): Promise<void> {
+    await linkTaggedAds(this.client(context), projectId);
   }
 
   async write(context: TransactionContext, input: { orgId: string; projectId: string; clientId: string; leads: readonly ImportedLeadWrite[] }) {

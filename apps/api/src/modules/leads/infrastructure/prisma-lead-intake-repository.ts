@@ -5,6 +5,7 @@ import type { ImportedLeadInput, LeadIntakeRepository, WebsiteLeadInput } from '
 import type { LeadMetaSource } from '../domain/lead.js';
 import { phoneDigitsOf } from '../domain/crm-record.js';
 import { leadNameOf, sameCampaignName } from '../domain/website-intake.js';
+import { linkTaggedAds } from './tagged-ad-links.js';
 
 export class PrismaLeadIntakeRepository implements LeadIntakeRepository {
   constructor(private readonly uow: PrismaUnitOfWork<Prisma.TransactionClient>) {}
@@ -115,7 +116,11 @@ export class PrismaLeadIntakeRepository implements LeadIntakeRepository {
         AND ad.external_id = source.ad_external_id AND ad.ad_set_id = ad_set.id AND ad_set.campaign_id = campaign.id
         AND campaign.project_id = ${projectId} AND campaign.channel = 'META'
       RETURNING lead.org_id`;
-    const orgIds = new Set([...campaigns, ...ads].map((row) => row.org_id));
+    const tagged = await linkTaggedAds(tx, projectId);
+    const orgIds = new Set([...campaigns, ...ads].map((row) => row.org_id).concat(tagged));
     return [...orgIds].map((orgId) => ({ orgId, projectId }));
+  }
+  async linkTaggedAds(context: TransactionContext, projectId: string): Promise<void> {
+    await linkTaggedAds(this.tx(context), projectId);
   }
 }

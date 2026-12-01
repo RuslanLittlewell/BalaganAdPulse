@@ -180,3 +180,108 @@ describe("the CRM по кампаниям switch", () => {
     expect(screen.queryByLabelText("Кампания", { selector: "button" })).not.toBeInTheDocument();
   });
 });
+
+describe("the CRM partner select", () => {
+  afterEach(() => localStorage.clear());
+
+  const aMember = (id: string, name: string, role: string, campaigns: Array<{ id: string; projectId: string }>) => ({
+    id, userId: `user-${id}`, name, email: null, image: null, phone: null, telegram: null, role, status: "ACTIVE",
+    createdAt: "2026-09-01T00:00:00.000Z", campaigns: campaigns.map((campaign) => ({ ...campaign, name: campaign.id })),
+  });
+
+  function servePartners() {
+    const asked: string[] = [];
+    server.use(mock.get("/api/members", ({ request }) => {
+      asked.push(new URL(request.url).search);
+      return HttpResponse.json([
+        aMember("member-north", "Дилер Север", "PARTNER", [
+          { id: "campaign-1", projectId: "project-1" }, { id: "campaign-2", projectId: "project-1" }, { id: "campaign-9", projectId: "project-2" },
+        ]),
+        aMember("member-anna", "Анна Юг", "PARTNER", [{ id: "campaign-3", projectId: "project-1" }]),
+        aMember("member-elsewhere", "Дилер Запад", "PARTNER", [{ id: "campaign-9", projectId: "project-2" }]),
+        aMember("member-staff", "Менеджер", "MANAGER", []),
+      ]);
+    }));
+    return asked;
+  }
+
+  const partnerSelect = () => screen.findByLabelText("Партнёр", { selector: "button" });
+
+  it("lists the project's partners and checks the campaigns of the chosen one", async () => {
+    serve();
+    const asked = servePartners();
+    setup();
+
+    expect(await partnerSelect()).toHaveTextContent("Все партнёры");
+    expect(asked).toEqual(["?clientId=client-1&projectId=project-1"]);
+    await userEvent.click(await partnerSelect());
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual(["Все партнёры", "Анна Юг", "Дилер Север"]);
+    await userEvent.click(screen.getByRole("option", { name: "Дилер Север" }));
+
+    await waitFor(() => expect(screen.queryByText("Лид старой")).not.toBeInTheDocument());
+    expect(screen.getByText("Лид весны")).toBeInTheDocument();
+    expect(screen.getByText("Лид лета")).toBeInTheDocument();
+    expect(screen.queryByText("Лид без кампании")).not.toBeInTheDocument();
+    expect(await partnerSelect()).toHaveTextContent("Дилер Север");
+    await userEvent.click(screen.getByLabelText("Кампания", { selector: "button" }));
+    expect(screen.getByRole("menuitemcheckbox", { name: "Весенняя" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("menuitemcheckbox", { name: "Летняя" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("menuitemcheckbox", { name: "Старая" })).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("shows every lead again on Все партнёры", async () => {
+    serve();
+    servePartners();
+    setup("/crm?board=project-1&campaign=campaign-3");
+
+    expect(await partnerSelect()).toHaveTextContent("Анна Юг");
+    expect(screen.queryByText("Лид весны")).not.toBeInTheDocument();
+    await userEvent.click(await partnerSelect());
+    await userEvent.click(await screen.findByRole("option", { name: "Все партнёры" }));
+
+    expect(await screen.findByText("Лид весны")).toBeInTheDocument();
+    expect(screen.getByText("Лид без кампании")).toBeInTheDocument();
+    expect(await partnerSelect()).toHaveTextContent("Все партнёры");
+  });
+
+  it("names no partner once campaigns are checked by hand beyond theirs", async () => {
+    serve();
+    servePartners();
+    setup("/crm?board=project-1&campaign=campaign-3");
+
+    expect(await partnerSelect()).toHaveTextContent("Анна Юг");
+    await userEvent.click(screen.getByLabelText("Кампания", { selector: "button" }));
+    await userEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Весенняя" }));
+
+    expect(await screen.findByText("Лид весны")).toBeInTheDocument();
+    expect(screen.getByText("Лид старой")).toBeInTheDocument();
+    expect(await partnerSelect()).toHaveTextContent("Все партнёры");
+  });
+
+  it("is offered to a manager", async () => {
+    serve({ role: "MANAGER" });
+    servePartners();
+    setup();
+
+    expect(await partnerSelect()).toBeInTheDocument();
+  });
+
+  it("is absent when no partner works on the project", async () => {
+    serve();
+    setup();
+
+    expect(await screen.findByLabelText("Кампания", { selector: "button" })).toBeInTheDocument();
+    expect(await screen.findByText("Лид весны")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Партнёр", { selector: "button" })).not.toBeInTheDocument();
+  });
+
+  it.each(["GUEST", "CLIENT", "PARTNER"])("is not offered to a %s, whose people list is not asked for", async (role) => {
+    serve({ role });
+    const asked = servePartners();
+    setup();
+
+    expect(await screen.findByLabelText("Кампания", { selector: "button" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Партнёр", { selector: "button" })).not.toBeInTheDocument();
+    expect(asked).toEqual([]);
+  });
+});

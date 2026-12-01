@@ -99,7 +99,12 @@ function PanelBody({ boardKey, lead, capabilities, tab, onTab, onClose, onPrevie
             onPreview={lead.ad && onPreviewCreative ? () => onPreviewCreative(lead.ad!) : undefined}
           />
         ) : lead.webSource ? (
-          <WebsiteSourceSection source={lead.webSource} imported={lead.origin === "IMPORT"} />
+          <WebsiteSourceSection
+            source={lead.webSource}
+            imported={lead.origin === "IMPORT"}
+            ad={lead.ad}
+            onPreview={lead.ad && onPreviewCreative ? () => onPreviewCreative(lead.ad!) : undefined}
+          />
         ) : null}
       </div>
     </SidePanel>

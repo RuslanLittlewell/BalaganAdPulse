@@ -37,6 +37,7 @@ export interface LeadImportRepository {
   claimed(orgId: string, keys: readonly string[], context?: TransactionContext): Promise<Set<string>>;
   lock(context: TransactionContext, orgId: string, projectId: string): Promise<void>;
   write(context: TransactionContext, input: { orgId: string; projectId: string; clientId: string; leads: readonly ImportedLeadWrite[] }): Promise<void>;
+  linkTaggedAds(context: TransactionContext, projectId: string): Promise<void>;
 }
 
 export interface SheetReader {
@@ -131,6 +132,7 @@ export function createLeadImportUseCases(d: {
             return { ...lead, id: d.ids.generate(), position };
           });
         await d.imports.write(context, { orgId: actor.orgId, projectId: board, clientId: project.clientId, leads });
+        await d.imports.linkTaggedAds(context, board);
         await d.audit.append(context, {
           action: 'UPDATE',
           entityType: 'project',

@@ -10,6 +10,7 @@ import { currentOrg, grantAccess, signInAs, type SignedIn } from '../helpers/aut
 
 const app = createApp();
 const range = 'from=2026-11-01&to=2026-11-30';
+const arrived = new Date('2026-11-05T09:00:00Z');
 let admin: SignedIn, dealer: SignedIn;
 let orgId: string, clientId: string, projectId: string, otherProject: string;
 let foreignAdSet: string, foreignAd: string, foreignCreative: string;
@@ -37,8 +38,8 @@ beforeEach(async () => {
   foreignCompany = (await prisma.company.create({ data: { orgId, clientId, name: 'HIDDEN COMPANY' } })).id;
   ownPerson = (await prisma.person.create({ data: { orgId, clientId, name: 'North contact', companyId: ownCompany } })).id;
   foreignPerson = (await prisma.person.create({ data: { orgId, clientId, name: 'HIDDEN PERSON', companyId: foreignCompany } })).id;
-  ownLead = (await prisma.lead.create({ data: { orgId, projectId, name: 'North lead', campaignId: ownCampaign, personId: ownPerson, companyId: ownCompany, stage: 'NEW', position: 0 } })).id;
-  foreignLead = (await prisma.lead.create({ data: { orgId, projectId, name: 'HIDDEN LEAD', campaignId: foreignCampaign, personId: foreignPerson, companyId: foreignCompany, stage: 'NEW', position: 1 } })).id;
+  ownLead = (await prisma.lead.create({ data: { orgId, projectId, name: 'North lead', campaignId: ownCampaign, personId: ownPerson, companyId: ownCompany, stage: 'NEW', position: 0, createdAt: arrived } })).id;
+  foreignLead = (await prisma.lead.create({ data: { orgId, projectId, name: 'HIDDEN LEAD', campaignId: foreignCampaign, personId: foreignPerson, companyId: foreignCompany, stage: 'NEW', position: 1, createdAt: arrived } })).id;
 });
 afterAll(() => prisma.$disconnect());
 
@@ -189,7 +190,7 @@ describe('a partner of two campaigns', () => {
     southCampaign = (await seedCampaign(projectId, 'South', 'META')).id;
     await prisma.campaignDailyMetric.create({ data: { campaignId: southCampaign, date: new Date('2026-11-05'), spend: '500', impressions: 50, clicks: 5 } });
     await prisma.partnerCampaign.create({ data: { membershipId: dealer.membership!.id, campaignId: southCampaign } });
-    southLead = (await prisma.lead.create({ data: { orgId, projectId, name: 'South lead', campaignId: southCampaign, stage: 'NEW', position: 2 } })).id;
+    southLead = (await prisma.lead.create({ data: { orgId, projectId, name: 'South lead', campaignId: southCampaign, stage: 'NEW', position: 2, createdAt: arrived } })).id;
   });
 
   it('reaches both campaigns, their figures and their leads, and nothing else', async () => {
@@ -233,8 +234,8 @@ describe('leads without a campaign', () => {
 
   beforeEach(async () => {
     quizPerson = (await prisma.person.create({ data: { orgId, clientId, name: 'Quiz contact' } })).id;
-    quizLead = (await prisma.lead.create({ data: { orgId, projectId, name: 'Quiz lead', campaignId: null, personId: quizPerson, stage: 'NEW', position: 2 } })).id;
-    hiddenQuizLead = (await prisma.lead.create({ data: { orgId, projectId: otherProject, name: 'HIDDEN QUIZ LEAD', campaignId: null, stage: 'NEW', position: 0 } })).id;
+    quizLead = (await prisma.lead.create({ data: { orgId, projectId, name: 'Quiz lead', campaignId: null, personId: quizPerson, stage: 'NEW', position: 2, createdAt: arrived } })).id;
+    hiddenQuizLead = (await prisma.lead.create({ data: { orgId, projectId: otherProject, name: 'HIDDEN QUIZ LEAD', campaignId: null, stage: 'NEW', position: 0, createdAt: arrived } })).id;
   });
 
   it('shows the project\'s leads without a campaign on the board, in stage counts and with their contacts', async () => {

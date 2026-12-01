@@ -2,9 +2,17 @@
 
 ### Requirement: Website and imported leads are linked to the ad their tags name
 
-A lead that arrived from a website, a Marquiz quiz or a table import SHALL be linked to the ad of its board's project whose external ID appears as a whole number in one of the lead's UTM tags: source, medium, campaign, content or term. A lead that names no campaign SHALL also be linked to the campaign that holds that ad. A lead that names a campaign SHALL only be linked to an ad of that campaign. When the tags name several different ads of the project, the lead SHALL be linked to none of them. A lead already linked to an ad SHALL keep it, and an ad of another project SHALL never be linked.
+A lead that arrived from a website, a Marquiz quiz or a table import SHALL be linked to an ad of its board's project found from its UTM tags: source, medium, campaign, content or term. A whole number in a tag SHALL name an ad when it equals the ad's external ID. When it equals the external ID of an ad set, it SHALL name the ad of that set whose name equals one of the lead's tags, ignoring letter case and surrounding spaces, or the set's only ad when the set has one. A lead that names no campaign SHALL also be linked to the campaign that holds that ad. A lead that names a campaign SHALL only be linked to an ad of that campaign. When the tags name several different ads of the project, the lead SHALL be linked to none of them. A lead already linked to an ad SHALL keep it, and an ad of another project SHALL never be linked.
 
 The link SHALL be made when the lead arrives and again after every advertising import of the project, so that a lead whose ad was not imported yet is linked once an import brings the ad in, without member action. Leads created by a member SHALL be left alone.
+
+#### Scenario: The ad set ID in utm_term and the ad name in utm_content
+- **WHEN** an imported lead carries `utm_term=120248687157100485`, the external ID of an ad set of the project with three ads, and `utm_content=1 creo | vid | broad - house | 18.11.26`, the name of one of them
+- **THEN** the lead is linked to that ad and to the campaign that holds it
+
+#### Scenario: An ad set without a matching name
+- **WHEN** a lead's tag holds the ID of an ad set with several ads and no tag equals the name of one of them
+- **THEN** the lead is linked to no ad
 
 #### Scenario: The ad ID in utm_term
 - **WHEN** a website lead with no campaign arrives with `utm_term=120248687922910485` and the project holds an ad with that external ID in campaign "Весна"

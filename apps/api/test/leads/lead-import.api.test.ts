@@ -123,6 +123,14 @@ describe('importing leads', () => {
     expect(await prisma.lead.findFirstOrThrow({ where: { projectId, name: 'Tagged' } })).toMatchObject({ adId: ad, campaignId: oh });
   });
 
+  it('links a row to the ad its set ID and ad name point to', async () => {
+    const res = await request(app).post(base()).set(admin.auth)
+      .send({ rows: [{ name: 'Neil', phone: '+12035550001', utmSource: 'Facebook_Mobile_Feed', utmContent: '2 creo | vid | broad - Denis', utmTerm: '120251860000000000' }], choices: [] });
+
+    expect(res.status).toBe(201);
+    expect(await prisma.lead.findFirstOrThrow({ where: { projectId, name: 'Neil' } })).toMatchObject({ adId: ad, campaignId: oh });
+  });
+
   it('shows the lead on the card with the origin IMPORT and its source', async () => {
     await run();
 

@@ -64,7 +64,7 @@ export function CrmColumn({
         isOver && "bg-muted/40",
       )}
     >
-      <header className="flex shrink-0 items-center gap-2 py-2">
+      <header className="flex h-10 shrink-0 items-center gap-2">
         <ColumnPill name={title} color={column.color} />
         <span className="text-xs tabular-nums text-muted-foreground" data-testid={`crm-count-${column.id}`}>{leads.length}</span>
         {sum !== null ? (

@@ -25,9 +25,17 @@ for Meta leads through `CreativePreviewDialog`. See proposal.md for the motivati
 ## Decisions
 
 - One SQL statement links the tagged leads of a project. It splits the five UTM tags into runs of
-  six or more digits, matches each run against `ad.external_id` among the ads of the project's
-  campaigns, keeps the leads that match exactly one ad, and sets `ad_id` and, when it is empty,
-  `campaign_id`. A lead with a campaign only matches ads of that campaign. Matching in SQL keeps
+  six or more digits. A run names an ad of the project's campaigns when it equals the ad's
+  `external_id`, or when it equals the `external_id` of the ad's set and either a tag equals the
+  ad's name, ignoring case and surrounding spaces, or the set has only that ad. The statement
+  keeps the leads that are named exactly one ad, and sets `ad_id` and, when it is empty,
+  `campaign_id`. A lead with a campaign only matches ads of that campaign.
+- The ad set rule comes from the production data: all 103 leads that carry an ID name an ad set
+  in `utm_term` (Meta's `{{adset.id}}`) and the ad in `utm_content` (`{{ad.name}}`), and none
+  carries an ad ID. The ad name and the ad set ID together find exactly one ad for each of them.
+  Linking the lead to the ad set alone was rejected: a lead holds an ad, not an ad set, and a set
+  with several ads would show creatives that did not bring the lead. Matching the ad name without
+  an ID was rejected because ad names repeat across sets. Matching in SQL keeps
   the work to one round trip per project. The digit pattern is the one the table import already
   uses for campaign values, written as `[0-9]{6,}` because a tagged template would drop `\d`.
   Exact equality with a whole tag was rejected because templates often add words around the ID,

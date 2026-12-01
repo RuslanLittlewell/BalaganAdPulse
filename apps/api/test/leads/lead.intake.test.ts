@@ -305,6 +305,50 @@ describe("links website and imported leads to the ad their tags name", () => {
     expect(await websiteLead()).toMatchObject({ adId: null, campaignId: null });
   });
 
+  async function seedAdSet(externalId: string, adNames: readonly string[]) {
+    const campaign = await prisma.campaign.create({ data: { projectId, name: "US | MN | Leads", channel: "META", externalId: "120248687157100001", position: 0 } });
+    const adSet = await prisma.adSet.create({ data: { campaignId: campaign.id, name: "Broad | 18-65 | 50$", externalId, position: 0 } });
+    const ads = [];
+    for (const [position, name] of adNames.entries()) {
+      ads.push(await prisma.ad.create({ data: { adSetId: adSet.id, name, externalId: `12024868715710${position}999`, position } }));
+    }
+    return { campaign, ads };
+  }
+
+  it("links the ad its set's ID and its name in the tags point to", async () => {
+    const { campaign, ads } = await seedAdSet("120248687157100485", [
+      "3 creo | vid | broad - Nadia | 18.11.26", "1 creo | vid | broad - house | 18.11.26", "2 creo | vid | broad - Denis | 18.11.26",
+    ]);
+
+    await arrive({ utmTerm: "120248687157100485", utmContent: "1 creo | vid | broad - house | 18.11.26" });
+
+    expect(await websiteLead()).toMatchObject({ adId: ads[1]!.id, campaignId: campaign.id });
+  });
+
+  it("matches the ad name ignoring letter case and surrounding spaces", async () => {
+    const { ads } = await seedAdSet("120248687157100485", ["Видео Весна", "Видео Осень"]);
+
+    await arrive({ utmTerm: "120248687157100485", utmContent: "  видео осень " });
+
+    expect(await websiteLead()).toMatchObject({ adId: ads[1]!.id });
+  });
+
+  it("links the only ad of the set the tags name", async () => {
+    const { ads } = await seedAdSet("120248687157100485", ["Единственное"]);
+
+    await arrive({ utmTerm: "120248687157100485" });
+
+    expect(await websiteLead()).toMatchObject({ adId: ads[0]!.id });
+  });
+
+  it("links no ad when the set has several ads and no tag names one of them", async () => {
+    await seedAdSet("120248687157100485", ["Видео Весна", "Видео Осень"]);
+
+    await arrive({ utmTerm: "120248687157100485", utmContent: "Другое видео" });
+
+    expect(await websiteLead()).toMatchObject({ adId: null, campaignId: null });
+  });
+
   it("keeps the ad a lead is already linked to", async () => {
     const first = await seedAd("Весна", "100000000000001");
     await seedAd("Осень");

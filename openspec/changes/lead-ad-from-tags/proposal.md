@@ -1,16 +1,17 @@
 ## Why
 
-Leads from a website, a Marquiz quiz or a table import often carry the Meta ad ID in a UTM tag,
-for example `utm_term=120248687922910485`. The same ID is the external ID of an ad the Meta
-import brought into the project, and that ad holds the creatives. Today such a lead is never
-linked to the ad, so a member cannot see which creative brought it. Only leads from Meta lead
-forms are linked to their ad.
+Leads from a website, a Marquiz quiz or a table import carry Meta IDs and names in their UTM
+tags. In the production data the leads with an ID carry the ad set ID in `utm_term`, for example
+`120248687157100485`, and the ad name in `utm_content`, for example
+`1 creo | vid | broad - house | 18.11.26`. The ad set and its ads are in the project, and the ad
+holds the creatives. Today such a lead is never linked to the ad, so a member cannot see which
+creative brought it. Only leads from Meta lead forms are linked to their ad.
 
 ## What Changes
 
-- A website, quiz or imported lead is linked to the ad of its project whose external ID appears as
-  a whole number in one of its UTM tags. A lead without a campaign also takes the campaign that
-  holds the ad.
+- A website, quiz or imported lead is linked to an ad of its project named by its UTM tags: an
+  ad's external ID, or an ad set's external ID together with the name of one of its ads (or the
+  set's only ad). A lead without a campaign also takes the campaign that holds the ad.
 - The link is made when the lead arrives and again after every advertising import of the
   project, so leads that arrived before their ad was imported are linked later without member
   action. Leads already on boards are linked at their project's next advertising import.

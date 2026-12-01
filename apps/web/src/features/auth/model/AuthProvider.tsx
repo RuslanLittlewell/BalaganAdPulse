@@ -9,12 +9,14 @@ import { authApi, isChallenge, trialApi, type LoginBody, type RegisterBody, type
 import type { AuthSession, OrganizationSummary } from "../api.js";
 import type { ModuleKey, Role } from "@adpulse/access-policy";
 import type { TariffSummary } from "@/entities/tariff/index.js";
+import type { Locale } from "@/shared/config/locale.js";
 
 export interface AuthUser {
   id: string;
   name: string;
   email: string | null;
   login: string | null;
+  language: Locale | null;
 }
 
 interface AuthValue {
@@ -38,6 +40,7 @@ interface AuthValue {
   updateProfile: (body: UpdateProfileBody) => Promise<void>;
   loadProfile: () => Promise<UserProfile>;
   saveAvatar: (png: Blob, avatarPath: string) => Promise<void>;
+  saveLanguage: (language: Locale) => Promise<void>;
 }
 
 export type SignInOutcome = { readonly challenge: string } | null;
@@ -202,6 +205,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     loadProfile: authApi.profile,
     saveAvatar: async (png, avatarPath) => { await authApi.saveAvatar(png, avatarPath); },
+    saveLanguage: async (language) => {
+      await authApi.saveLanguage(language);
+      setUser((current) => current && { ...current, language });
+    },
   }), [user, organization, role, membershipId, partner, clientIds, platformAdmin, modules, tariff, sessionError, loadSession, invalidateSession, queryClient]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -231,6 +238,7 @@ export function SharedAuthProvider({ modules, children }: { modules: ModuleKey[]
     updateProfile: signedOut,
     loadProfile: signedOut,
     saveAvatar: signedOut,
+    saveLanguage: signedOut,
   }), [modules]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

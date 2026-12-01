@@ -2,7 +2,7 @@ import { z } from "zod";
 import { avatarUploadBody } from "#shared/presentation/avatar.js";
 import { ref, type ComponentDocs, type RouteDoc } from "#shared/presentation/openapi.js";
 import {
-  loginSchema, passwordResetRequestSchema, passwordResetSchema, refreshSchema, registerSchema, updateProfileSchema,
+  languageSchema, loginSchema, passwordResetRequestSchema, passwordResetSchema, refreshSchema, registerSchema, updateProfileSchema,
 } from "./identity-schemas.js";
 
 const tokenPair = z.object({
@@ -113,7 +113,7 @@ export const authDoc: RouteDoc = {
 
 export const userDoc: RouteDoc = {
   tag: "Profile",
-  tagDescription: "The signed-in user's own name, contact details, password and avatar",
+  tagDescription: "The signed-in user's own name, contact details, password, avatar and interface language",
   operations: [
     {
       method: "get",
@@ -130,6 +130,15 @@ export const userDoc: RouteDoc = {
       body: updateProfileSchema,
       success: { status: 200, description: "A fresh access token, plus a new refresh token when the password changes; also set as cookies", schema: ref("ProfileSession") },
       errors: [400, 401, 403, 404],
+    },
+    {
+      method: "put",
+      path: "/language",
+      summary: "Save the interface language of the account",
+      description: "Every browser that signs in to the account switches to this language. The session names it as `user.language`.",
+      body: languageSchema,
+      success: { status: 204, description: "The language is stored" },
+      errors: [400, 401],
     },
     {
       method: "put",

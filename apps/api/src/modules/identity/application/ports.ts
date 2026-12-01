@@ -5,6 +5,7 @@ import type {
 } from "#shared/application/index.js";
 import type {
   IdentityUser,
+  Language,
   SessionPrincipal,
 } from "../domain/identity-user.js";
 import type { SignInLockState } from "../domain/sign-in-lock.js";
@@ -34,6 +35,7 @@ export interface UserRepository {
     id: string,
     input: { image: string; avatarPath: string },
   ): Promise<void>;
+  setLanguage(context: TransactionContext, id: string, language: Language): Promise<void>;
 }
 
 export type ClientRegistration = {

@@ -6,6 +6,7 @@ import type {
 } from "#shared/application/index.js";
 import type { MemberChange, MemberRecord } from "../domain/member.js";
 import type { AuditWriter } from "#modules/audit/index.js";
+import type { Language } from "#modules/identity/index.js";
 
 export type OrganizationStatus = "ACTIVE" | "SUSPENDED";
 
@@ -52,6 +53,7 @@ export interface SessionUserDirectory {
     email: string | null;
     login: string | null;
     image: string | null;
+    language: Language | null;
     platformAdmin: boolean;
   } | null>;
 }

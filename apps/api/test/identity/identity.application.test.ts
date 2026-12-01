@@ -41,6 +41,9 @@ function fixture(options: { mail?: boolean } = {}) {
         const user = users.get(id)!;
         users.set(id, { ...user, ...input });
       },
+      setLanguage: async (_tx, id, language) => {
+        users.set(id, { ...users.get(id)!, language });
+      },
     },
     invitations: { redeem: async (_tx, code) => { redeemed.push(code); } },
     passwords: {

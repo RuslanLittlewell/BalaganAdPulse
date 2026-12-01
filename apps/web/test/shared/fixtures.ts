@@ -116,7 +116,7 @@ export function anEnterpriseTariff(overrides: Partial<TariffSummary> = {}): Tari
 
 export function aSession(overrides: Partial<AuthSession> = {}): AuthSession {
   return {
-    user: { id: "user-1", name: "Buyer", email: "buyer@acme.com", login: null, image: null },
+    user: { id: "user-1", name: "Buyer", email: "buyer@acme.com", login: null, image: null, language: null },
     platformAdmin: false,
     organization: { id: "org-1", name: "AdPulse", slug: "adpulse", status: "ACTIVE" },
     role: "ADMIN",
@@ -131,7 +131,7 @@ export function aSession(overrides: Partial<AuthSession> = {}): AuthSession {
 
 export function aPlatformAdminSession(): AuthSession {
   return aSession({
-    user: { id: "platform-1", name: "Платформа", email: "global-admin@balagan.pro", login: null, image: null },
+    user: { id: "platform-1", name: "Платформа", email: "global-admin@balagan.pro", login: null, image: null, language: null },
     platformAdmin: true,
     organization: null,
     role: null,

@@ -2,12 +2,17 @@ export type Locale = "ru" | "en";
 
 const STORAGE_KEY = "adpulse.language";
 
-export function getLocale(): Locale {
+export function storedLocale(): Locale | null {
   try {
-    return localStorage.getItem(STORAGE_KEY) === "en" ? "en" : "ru";
+    const value = localStorage.getItem(STORAGE_KEY);
+    return value === "ru" || value === "en" ? value : null;
   } catch {
-    return "ru";
+    return null;
   }
+}
+
+export function getLocale(): Locale {
+  return storedLocale() ?? "ru";
 }
 
 export function getIntlLocale(): string {
@@ -23,6 +28,15 @@ export function saveLocale(locale: Locale): boolean {
   localStorage.setItem(STORAGE_KEY, locale);
   initializeLocale();
   return changed;
+}
+
+export function adoptLocale(locale: Locale): boolean {
+  try {
+    saveLocale(locale);
+  } catch {
+    return false;
+  }
+  return getLocale() === locale;
 }
 
 export function reloadForLocale(): void {

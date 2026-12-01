@@ -17,6 +17,7 @@ import { OrganizationsPage } from "@/pages/organizations/index.js";
 import { SuspendedPage } from "@/pages/suspended/index.js";
 import { SharePage } from "@/pages/share/index.js";
 import { AuthProvider, partnerHome, partnerSeesProjects, RequireAuth, SessionHeartbeat, useAuth } from "@/features/auth/index.js";
+import { useAccountLanguage } from "@/features/account-language/index.js";
 import { NavCollapseProvider } from "@/features/nav-collapse/index.js";
 import { ProjectsSync } from "@/entities/project/index.js";
 import { StaffSync } from "@/entities/membership/index.js";
@@ -84,8 +85,9 @@ function PlatformArea() {
 
 function SignedIn() {
   const { user, platformAdmin, organization, sessionError, retrySession } = useAuth();
-  if (!user) {
-    if (sessionError) return <EmptyState title={t("state.error.title")} actionLabel={t("state.retry")} onAction={retrySession} />;
+  const switchingLanguage = useAccountLanguage();
+  if (!user || switchingLanguage) {
+    if (!user && sessionError) return <EmptyState title={t("state.error.title")} actionLabel={t("state.retry")} onAction={retrySession} />;
     return (
       <div className="grid h-screen place-items-center bg-background">
         <Loader label={t("state.loading")} />

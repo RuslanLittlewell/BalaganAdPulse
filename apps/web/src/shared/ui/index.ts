@@ -63,6 +63,8 @@ export { GradientWaves } from "./GradientWaves/index.js";
 export type { GradientWavesProps } from "./GradientWaves/index.js";
 export { Dropzone } from "./Dropzone/Dropzone.js";
 export type { DropzoneProps } from "./Dropzone/Dropzone.js";
+export { SourceChip } from "./SourceChip/SourceChip.js";
+export type { SourceChipProps, SourceHealthView, SourceHealthState, SourceHealthReason } from "./SourceChip/SourceChip.js";
 export { AddTile } from "./AddTile/AddTile.js";
 export type { AddTileProps } from "./AddTile/AddTile.js";
 export * from "./DateRangeFields/DateRangeFields.js";

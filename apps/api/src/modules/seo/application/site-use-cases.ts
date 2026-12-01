@@ -151,7 +151,7 @@ export function createSiteUseCases(d: SeoDependencies) {
 
     list: async (actor: ActorContext, projectId: string) => {
       await readableProject(d, actor, projectId);
-      return (await d.sites.list(projectId)).map(publicSite);
+      return (await d.sites.list(projectId)).map((site) => publicSite(site));
     },
 
     sync: async (actor: ActorContext, projectId: string, siteId: string) => {

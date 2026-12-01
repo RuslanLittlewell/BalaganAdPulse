@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckIcon, RefreshCwIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 import { ApiError, formatDateTime, http } from "@/shared/lib/index.js";
 import { t } from "@/shared/config/index.js";
 import {
-  AddTile,
   Button,
   Dialog,
   DialogContent,
@@ -13,16 +12,19 @@ import {
   DialogTitle,
   Hint,
   ProviderLogo,
+  SourceChip,
   Switch,
   TextField,
   type IntegrationProvider,
+  type SourceHealthView,
 } from "@/shared/ui/index.js";
 import { useCan } from "@/features/permissions/index.js";
 import { useAuth, useModuleEnabled } from "@/features/auth/index.js";
 import { HINTS, useHint } from "@/features/hints/index.js";
 import { LeadsSetupInfo } from "./LeadsSetupInfo.js";
+import { SourceWarnings, type SourceWarning } from "./SourceWarnings.js";
 import { GoogleConnectionCard, GoogleReturn, googleFailureOf, startGoogleSignIn } from "@/features/google-integration/index.js";
-import { AnalyticsReturn, SeoConnectionCard, SeoReturn, seoFailureOf, startSeoSignIn } from "@/features/seo-integration/index.js";
+import { AnalyticsReturn, SeoConnectionCard, SeoReturn, seoFailureOf, startAnalyticsSignIn, startSeoSignIn } from "@/features/seo-integration/index.js";
 import { useSeoSites } from "@/entities/seo/index.js";
 import { tariffRefusal } from "@/entities/tariff/index.js";
 
@@ -38,6 +40,7 @@ export interface Connection {
   nextDailyAt: string;
   leadsEnabled: boolean;
   leads: LeadImport;
+  health: SourceHealthView;
 }
 interface LeadImport {
   status: "WAITING" | "OK" | "ACCESS_REQUIRED" | "ERROR";
@@ -123,21 +126,6 @@ function useRefreshOnImport(projectId: string, connections: Connection[] | undef
   }, [connections, projectId, queryClient]);
 }
 
-function useSquareByHeight<T extends HTMLElement>() {
-  const [side, setSide] = useState<number>();
-  const observer = useRef<ResizeObserver | null>(null);
-  const ref = useCallback((node: T | null) => {
-    observer.current?.disconnect();
-    observer.current = null;
-    if (!node) return;
-    const measure = () => setSide(node.offsetHeight || undefined);
-    measure();
-    observer.current = new ResizeObserver(measure);
-    observer.current.observe(node);
-  }, []);
-  return { ref, side };
-}
-
 export function MetaIntegration({ projectId }: { projectId: string }) {
   const allowed = useCan("update", "integration");
   const connections = useIntegrations(projectId, allowed);
@@ -145,7 +133,7 @@ export function MetaIntegration({ projectId }: { projectId: string }) {
   const [choosing, setChoosing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [googleFailure, setGoogleFailure] = useState<string | null>(null);
-  const square = useSquareByHeight<HTMLDivElement>();
+  const [reconnectingMeta, setReconnectingMeta] = useState<string | null>(null);
   useRefreshOnImport(projectId, connections.data);
   const { role } = useAuth();
   const firstAccount = useHint(
@@ -153,11 +141,39 @@ export function MetaIntegration({ projectId }: { projectId: string }) {
     (role === "ADMIN" || role === "MANAGER") && connections.isSuccess && connections.data.length === 0,
   );
 
+  const warnings: SourceWarning[] = [
+    ...(connections.data ?? []).filter((connection) => connection.health.state === "RED").map((connection) => ({
+      key: connection.id,
+      name: t(connection.provider === "GOOGLE" ? "google.title" : "meta.title"),
+      reason: connection.health.reason,
+      onReconnect: () => {
+        if (connection.provider === "GOOGLE") {
+          setGoogleFailure(null);
+          startGoogleSignIn(projectId, connection.id).catch((error: unknown) => setGoogleFailure(googleFailureOf(error)));
+        } else setReconnectingMeta(connection.id);
+      },
+    })),
+    ...(sites.data ?? []).flatMap((site) => {
+      const health = site.health.state === "RED" ? site.health : site.analyticsHealth?.state === "RED" ? site.analyticsHealth : null;
+      if (!health) return [];
+      return [{
+        key: site.id,
+        name: `${t("seo.title")} ${site.label}`,
+        reason: health.reason,
+        onReconnect: () => {
+          setGoogleFailure(null);
+          const again = site.analytics ? startAnalyticsSignIn(projectId, site.id) : startSeoSignIn(projectId, site.id);
+          again.catch((error: unknown) => setGoogleFailure(seoFailureOf(error)));
+        },
+      }];
+    }),
+  ];
+
   if (!allowed) return null;
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="text-sm font-semibold text-foreground">{t("integrations.title")}</h2>
-      <div className="flex flex-wrap items-stretch gap-2">
+    <section className="flex flex-col gap-2" aria-label={t("source.title")}>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="text-sm font-normal text-muted-foreground">{t("source.title")}</h2>
         {connections.isError && (
           <section className="flex items-center gap-2 rounded-lg border border-border glass-card p-3">
             <p role="alert" className="text-xs text-destructive">{t("meta.error.read")}</p>
@@ -186,14 +202,17 @@ export function MetaIntegration({ projectId }: { projectId: string }) {
           text={t("hint.projects.firstAdAccount")}
           onDismiss={firstAccount.dismiss}
         >
-          <AddTile
-            ref={square.ref}
-            label={t("integrations.add")}
-            style={{ width: square.side }}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-9 rounded-md border-[1.5px] border-dashed border-border bg-transparent text-muted-foreground hover:border-primary/40 hover:bg-transparent hover:text-primary"
             disabled={connections.isPending || connections.isError}
             onClick={() => setChoosing(true)}
-            className="min-w-19 shrink-0 self-stretch"
-          />
+          >
+            <PlusIcon aria-hidden />
+            {t("source.add")}
+          </Button>
         </Hint>
         <ProviderDialog
           open={choosing}
@@ -214,7 +233,15 @@ export function MetaIntegration({ projectId }: { projectId: string }) {
           }}
         />
         {adding && <MetaConnectionForm projectId={projectId} onClose={() => setAdding(false)} />}
+        {reconnectingMeta && (
+          <MetaConnectionForm
+            projectId={projectId}
+            connection={(connections.data ?? []).find((candidate) => candidate.id === reconnectingMeta)}
+            onClose={() => setReconnectingMeta(null)}
+          />
+        )}
       </div>
+      <SourceWarnings items={warnings} />
     </section>
   );
 }
@@ -286,53 +313,25 @@ function MetaConnectionCard({ projectId, connection }: { projectId: string; conn
   const leadFailure = leads && leadFailureText(leads.lastError);
 
   return (
-    <section
-      className="flex w-min flex-col justify-between gap-2 rounded-lg border border-border glass-card p-3"
-      aria-label={t("meta.title")}
-    >
-      <div className="grid gap-1">
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
-          <ProviderLogo provider="META" className="size-3 shrink-0" />
-          {t("meta.title")}
-        </h2>
-        {connection.lastSuccessAt && (
-          <p className="text-xs text-muted-foreground">
-            {t("meta.lastSuccess")} {formatDateTime(connection.lastSuccessAt)}
-          </p>
-        )}
-        {connection.lastError && (
-          <p role="alert" className="text-xs text-destructive">{failureText(connection.lastError)}</p>
-        )}
-        {leads?.lastSuccessAt && (
-          <p className="text-xs text-muted-foreground">
-            {t("meta.leads.lastSuccess")} {formatDateTime(leads.lastSuccessAt)}
-          </p>
-        )}
-        {leadFailure && (
-          <p role="alert" className="text-xs text-destructive">{leadFailure}</p>
-        )}
-        {failure && <p role="alert" className="text-xs text-destructive">{failure}</p>}
-      </div>
-      <div className="flex gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={pending || busy}
-          aria-busy={pending || busy}
-          onClick={() => void run(async () => { store(await http.post<Connection>(`${path}/sync`, {})); })}
-        >
-          <RefreshCwIcon className={pending || busy ? "animate-spin" : undefined} />
-          {t("meta.refresh")}
-        </Button>
-        <Button variant="outline" size="sm" disabled={pending} onClick={() => setEditing(true)}>
-          <CheckIcon className="text-emerald-500" />
-          {t("meta.api")}
-        </Button>
-      </div>
+    <>
+      <SourceChip
+        provider="META"
+        name={t("meta.title")}
+        health={connection.health}
+        lastSuccessAt={connection.lastSuccessAt}
+        leadsAt={leads?.lastSuccessAt ?? null}
+        updating={pending || busy}
+        message={failure ?? leadFailure}
+        onRefresh={() => void run(async () => { store(await http.post<Connection>(`${path}/sync`, {})); })}
+        refreshDisabled={pending}
+        apiLabel={t("meta.api")}
+        onApi={() => setEditing(true)}
+        onReconnect={() => setEditing(true)}
+      />
       {editing && (
         <MetaConnectionForm projectId={projectId} connection={connection} onClose={() => setEditing(false)} />
       )}
-    </section>
+    </>
   );
 }
 

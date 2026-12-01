@@ -1,3 +1,4 @@
+import { sourceHealth } from "#shared/domain/index.js";
 export type ImportStatus = "QUEUED" | "RUNNING" | "SUCCESS" | "ERROR" | "AUTH_REQUIRED";
 export type CheckStatus = "QUEUED" | "RUNNING" | "SUCCESS" | "ERROR";
 
@@ -98,8 +99,14 @@ export function withoutFragment(address: string): string {
   return url.toString();
 }
 
-export function publicSite(row: SeoSite) {
+export function publicSite(row: SeoSite, now: Date = new Date()) {
+  const health = sourceHealth({ status: row.status, lastError: row.lastError, lastSuccessAt: row.lastSuccessAt, now });
+  const trafficHealth = row.analyticsPropertyId === null
+    ? null
+    : sourceHealth({ status: row.trafficStatus, lastError: row.trafficError, lastSuccessAt: row.trafficSuccessAt, now });
   return {
+    health,
+    analyticsHealth: trafficHealth,
     id: row.id,
     siteUrl: row.siteUrl,
     label: siteLabel(row.siteUrl),

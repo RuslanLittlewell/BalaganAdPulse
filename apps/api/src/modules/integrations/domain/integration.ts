@@ -1,3 +1,5 @@
+import { sourceHealth } from "#shared/domain/index.js";
+
 export interface Account {
   accountId: string;
   currency: string;
@@ -43,11 +45,12 @@ export interface LeadPollJob extends Integration {
   sweepDue: boolean;
 }
 
-export function publicIntegration(row: Integration | null) {
+export function publicIntegration(row: Integration | null, activity?: { spendDays: number; leadCount: number }, now: Date = new Date()) {
   if (!row) return null;
   const { id, provider, accountId, currency, timezone, status, lastSuccessAt, lastError, nextDailyAt, leadsEnabled } = row;
   const leads = { status: row.leadsStatus, lastSuccessAt: row.leadsLastSuccessAt, lastError: row.leadsLastError };
-  return { id, provider, accountId, currency, timezone, status, lastSuccessAt, lastError, nextDailyAt, leadsEnabled, leads };
+  const health = sourceHealth({ status, lastError, lastSuccessAt, leads: leadsEnabled ? leads : null, now, ...activity });
+  return { id, provider, accountId, currency, timezone, status, lastSuccessAt, lastError, nextDailyAt, leadsEnabled, leads, health };
 }
 
 export const PROVIDERS = ["META", "GOOGLE"] as const;

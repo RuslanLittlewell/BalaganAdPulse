@@ -1,7 +1,11 @@
 import { z } from "zod";
 import type { RouteDoc } from "#shared/presentation/openapi.js";
 
+const health = z.object({ state: z.enum(["GREEN", "YELLOW", "RED"]), reason: z.enum(["TOKEN", "ACCESS", "ERROR", "STALE", "LEADS_STALE", "NO_LEADS"]).nullable() });
+
 const site = z.object({
+  health,
+  analyticsHealth: health.nullable(),
   id: z.uuid(),
   siteUrl: z.string(),
   label: z.string(),

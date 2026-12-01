@@ -23,6 +23,13 @@ export interface SeoSite {
   lastCheckAt: string | null;
   checkError: string | null;
   analytics: SeoAnalyticsLink | null;
+  health: SeoHealth;
+  analyticsHealth: SeoHealth | null;
+}
+
+export interface SeoHealth {
+  state: "GREEN" | "YELLOW" | "RED";
+  reason: "TOKEN" | "ACCESS" | "ERROR" | "STALE" | "LEADS_STALE" | "NO_LEADS" | null;
 }
 
 export interface SeoAnalyticsLink {

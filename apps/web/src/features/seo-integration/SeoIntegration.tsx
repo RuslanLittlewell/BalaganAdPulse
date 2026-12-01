@@ -14,6 +14,8 @@ import {
   DialogTitle,
   ProviderLogo,
   SearchableSelect,
+  SourceChip,
+  type SourceHealthView,
 } from "@/shared/ui/index.js";
 import { seoApi, seoSiteKey, seoSitesKey, type SeoSite } from "@/entities/seo/index.js";
 import { analyticsFailureOf, startAnalyticsSignIn } from "./AnalyticsLink.js";
@@ -70,36 +72,37 @@ export function SeoConnectionCard({ projectId, site }: { projectId: string; site
     }
   };
 
+  const health = worstHealth(site.health, site.analyticsHealth);
   return (
-    <section className="flex w-min min-w-56 flex-col justify-between gap-2 rounded-lg border border-border glass-card p-3" aria-label={t("seo.title")}>
-      <div className="grid gap-1">
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
-          <ProviderLogo provider="SEARCH_CONSOLE" className="size-3 shrink-0" />
-          {t("seo.title")}
-        </h2>
-        <p className="truncate text-xs text-foreground">{site.label}</p>
-        {site.lastSuccessAt && (
-          <p className="text-xs text-muted-foreground">{t("meta.lastSuccess")} {formatDateTime(site.lastSuccessAt)}</p>
-        )}
-        {site.lastCheckAt && (
-          <p className="text-xs text-muted-foreground">{t("seo.lastCheck")} {formatDateTime(site.lastCheckAt)}</p>
-        )}
-        {site.lastError && <p role="alert" className="text-xs text-destructive">{seoFailureText(site.lastError)}</p>}
-        {failure && <p role="alert" className="text-xs text-destructive">{failure}</p>}
-      </div>
-      <div className="flex gap-2">
-        <Button variant="outline" size="sm" disabled={pending || busy || site.status === "AUTH_REQUIRED"} aria-busy={pending || busy} onClick={() => void refresh()}>
-          <RefreshCwIcon className={pending || busy ? "animate-spin" : undefined} />
-          {t("meta.refresh")}
-        </Button>
-        <Button variant="outline" size="sm" disabled={pending} onClick={() => setSettings(true)}>
-          <CheckIcon className="text-emerald-500" />
-          {t("seo.api")}
-        </Button>
-      </div>
+    <>
+      <SourceChip
+        provider="SEARCH_CONSOLE"
+        name={t("seo.title")}
+        detail={site.label}
+        health={health}
+        lastSuccessAt={site.lastSuccessAt}
+        extraAt={site.lastCheckAt}
+        extraAtLabel={t("seo.lastCheck")}
+        updating={pending || busy}
+        message={failure}
+        onRefresh={() => void refresh()}
+        refreshDisabled={pending || site.status === "AUTH_REQUIRED"}
+        apiLabel={t("seo.api")}
+        onApi={() => setSettings(true)}
+        onReconnect={() => {
+          setFailure(null);
+          const again = site.analytics ? startAnalyticsSignIn(projectId, site.id) : startSeoSignIn(projectId, site.id);
+          again.catch((error: unknown) => setFailure(site.analytics ? analyticsFailureOf(error) : seoFailureOf(error)));
+        }}
+      />
       {settings && <SeoSettingsDialog projectId={projectId} site={site} onClose={() => setSettings(false)} />}
-    </section>
+    </>
   );
+}
+
+const RANK = { GREEN: 0, YELLOW: 1, RED: 2 } as const;
+function worstHealth(first: SourceHealthView, second: SourceHealthView | null): SourceHealthView {
+  return second && RANK[second.state] > RANK[first.state] ? second : first;
 }
 
 function SeoSettingsDialog({ projectId, site, onClose }: { projectId: string; site: SeoSite; onClose: () => void }) {

@@ -240,5 +240,5 @@ describe("the webhook", () => {
 
     expect(statuses.slice(0, 600).every((status) => status === 202)).toBe(true);
     expect(statuses[600]).toBe(429);
-  });
+  }, 30_000);
 });

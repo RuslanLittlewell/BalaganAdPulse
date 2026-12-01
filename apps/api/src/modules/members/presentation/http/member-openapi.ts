@@ -2,6 +2,7 @@ import { z } from "zod";
 import { LIMITED_RESOURCES, MODULES, ROLES, TARIFFS } from "@adpulse/access-policy";
 import { arrayOf, ref, type ComponentDocs, type RouteDoc } from "#shared/presentation/openapi.js";
 import { MEMBER_KINDS } from "#modules/members/application/ports.js";
+import { LANGUAGES } from "#modules/identity/index.js";
 import { setAccessSchema, updateMemberSchema } from "./member-schemas.js";
 
 const member = z.object({
@@ -32,6 +33,7 @@ const session = z.object({
     email: z.email().nullable(),
     login: z.string().nullable(),
     image: z.string().nullable(),
+    language: z.enum(LANGUAGES).nullable().describe("The interface language chosen for the account; null until one is saved"),
   }),
   platformAdmin: z.boolean(),
   organization: z.object({

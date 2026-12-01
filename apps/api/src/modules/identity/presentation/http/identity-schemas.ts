@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DETAIL_LIMIT, HANDLE_LIMIT, NAME_LIMIT, atMost } from "#shared/presentation/input-schemas.js";
+import { LANGUAGES } from "#modules/identity/domain/identity-user.js";
 
 const email = z.string().trim().toLowerCase().pipe(z.email("invalid email"));
 const bounded = (limit: number) => z.string().trim().min(1).max(limit, atMost(limit)).nullable().optional();
@@ -46,3 +47,4 @@ export const updateProfileSchema = z.object({
   currentPassword: z.string().optional(),
   newPassword: z.string().min(8, "newPassword must be at least 8 characters").optional(),
 }).refine((value) => !value.newPassword || Boolean(value.currentPassword), { message: "currentPassword is required", path: ["currentPassword"] });
+export const languageSchema = z.object({ language: z.enum(LANGUAGES) });

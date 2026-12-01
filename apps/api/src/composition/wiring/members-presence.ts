@@ -55,6 +55,7 @@ export function wireMembersAndPresence(
           email: user.email,
           login: user.login,
           image: user.image,
+          language: user.language,
           platformAdmin: user.isPlatformAdmin,
         };
       },

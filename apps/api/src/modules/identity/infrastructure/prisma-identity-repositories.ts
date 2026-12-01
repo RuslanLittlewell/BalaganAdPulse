@@ -3,6 +3,7 @@ import { AppError } from "#shared/domain/index.js";
 import type { TransactionContext } from "#shared/application/index.js";
 import type { PrismaUnitOfWork } from "#shared/infrastructure/prisma-unit-of-work.js";
 import type { PasswordResetRepository, RefreshSessionRepository, UserRepository } from "../application/ports.js";
+import type { Language } from "../domain/identity-user.js";
 
 export class PrismaUserRepository implements UserRepository {
   constructor(
@@ -38,6 +39,10 @@ export class PrismaUserRepository implements UserRepository {
 
   setAvatar(context: TransactionContext, id: string, input: { image: string; avatarPath: string }): Promise<void> {
     return this.unitOfWork.clientFor<Prisma.TransactionClient>(context).user.update({ where: { id }, data: input }).then(() => undefined);
+  }
+
+  setLanguage(context: TransactionContext, id: string, language: Language): Promise<void> {
+    return this.unitOfWork.clientFor<Prisma.TransactionClient>(context).user.update({ where: { id }, data: { language } }).then(() => undefined);
   }
 }
 

@@ -3,7 +3,7 @@ import request from "supertest";
 import { createApp } from "../../src/composition/app.js";
 import { prisma } from "../../src/shared/infrastructure/prisma.js";
 import { resetDb, seedProject } from "../helpers/db.js";
-import { currentOrg, signInAs } from "../helpers/auth.js";
+import { currentOrg, signInAs, signInAsPlatformAdmin } from "../helpers/auth.js";
 
 const app = createApp();
 
@@ -17,6 +17,28 @@ describe("GET /api/auth/me", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.user).toMatchObject({ id: user.id, name: "Buyer", email: user.email });
+  });
+
+  it("names no language for an account that never chose one", async () => {
+    const { auth } = await signInAs();
+    const res = await request(app).get("/api/auth/me").set(auth);
+    expect(res.body.user.language).toBeNull();
+  });
+
+  it("names the language saved on the account", async () => {
+    const { auth, user } = await signInAs();
+    await prisma.user.update({ where: { id: user.id }, data: { language: "en" } });
+
+    const res = await request(app).get("/api/auth/me").set(auth);
+    expect(res.body.user.language).toBe("en");
+  });
+
+  it("names the language to the platform administrator too", async () => {
+    const { auth, user } = await signInAsPlatformAdmin();
+    await prisma.user.update({ where: { id: user.id }, data: { language: "en" } });
+
+    const res = await request(app).get("/api/auth/me").set(auth);
+    expect(res.body.user.language).toBe("en");
   });
 
   it("never returns the password hash", async () => {

@@ -19,9 +19,9 @@ it("keeps the new identity when an old session response arrives after another si
       if (++reads === 1) {
         await new Promise<void>((resolve) => { release = resolve; });
         oldReturned = true;
-        return HttpResponse.json(aSession({ user: { id: "old", name: "Old", email: null, login: null, image: null } }));
+        return HttpResponse.json(aSession({ user: { id: "old", name: "Old", email: null, login: null, image: null, language: null } }));
       }
-      return HttpResponse.json(aSession({ user: { id: "new", name: "New", email: null, login: null, image: null } }));
+      return HttpResponse.json(aSession({ user: { id: "new", name: "New", email: null, login: null, image: null, language: null } }));
     }),
     http.post("/api/auth/login", () => HttpResponse.json({ accessToken: "new", refreshToken: "r" })),
   );

@@ -2,7 +2,7 @@ import { http, HttpResponse } from "msw";
 import { useState } from "react";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { makeAccessToken, renderWithProviders, server } from "@test/shared/index.js";
+import { aSession, makeAccessToken, renderWithProviders, server } from "@test/shared/index.js";
 import { ProfileSettingsDialog } from "@/features/profile-settings/index.js";
 import { getLocale, reloadForLocale, saveLocale } from "@/shared/config/locale.js";
 
@@ -35,6 +35,15 @@ function setup() {
 }
 
 const form = () => screen.getByLabelText("Имя").closest("form")!;
+
+function recordLanguageSaves() {
+  const saved: unknown[] = [];
+  server.use(http.put("/api/user/language", async ({ request }) => {
+    saved.push(await request.json());
+    return new HttpResponse(null, { status: 204 });
+  }));
+  return saved;
+}
 
 async function openAccount() {
   await userEvent.click(screen.getByRole("radio", { name: "Аккаунт" }));
@@ -81,6 +90,7 @@ describe("profile preferences", () => {
   });
 
   it("saves English only on Save and reloads to translate labels created at startup", async () => {
+    const saved = recordLanguageSaves();
     setup();
     await openGeneral();
     await waitFor(() => expect(screen.getByRole("button", { name: "Сохранить" })).toBeEnabled());
@@ -88,8 +98,10 @@ describe("profile preferences", () => {
     await userEvent.click(screen.getByRole("option", { name: "English" }));
     expect(screen.getByRole("combobox", { name: "Язык интерфейса" })).toHaveTextContent("English");
     expect(getLocale()).toBe("ru");
+    expect(saved).toEqual([]);
     await userEvent.click(screen.getByRole("button", { name: "Сохранить" }));
-    expect(getLocale()).toBe("en");
+    await waitFor(() => expect(getLocale()).toBe("en"));
+    expect(saved).toEqual([{ language: "en" }]);
     expect(document.documentElement).toHaveAttribute("lang", "en");
     expect(reloadForLocale).toHaveBeenCalledOnce();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -111,7 +123,7 @@ describe("profile preferences", () => {
     expect(screen.getByRole("combobox", { name: "Interface language" })).toHaveTextContent("Русский");
     expect(getLocale()).toBe("en");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(getLocale()).toBe("ru");
+    await waitFor(() => expect(getLocale()).toBe("ru"));
     expect(reloadForLocale).toHaveBeenCalledOnce();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
@@ -134,6 +146,33 @@ describe("profile preferences", () => {
     expect(screen.getByRole("radio", { name: "Аккаунт" })).toBeChecked();
     await openGeneral();
     expect(screen.getByRole("combobox", { name: "Язык интерфейса" })).toHaveTextContent("Русский");
+  });
+
+  it("keeps the dialog and the language when the account refuses the language", async () => {
+    server.use(http.put("/api/user/language", () =>
+      HttpResponse.json({ error: { message: "Validation error" } }, { status: 400 })));
+    setup();
+    await openGeneral();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Сохранить" })).toBeEnabled());
+    await userEvent.click(screen.getByRole("combobox", { name: "Язык интерфейса" }));
+    await userEvent.click(screen.getByRole("option", { name: "English" }));
+    await userEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Validation error");
+    expect(screen.getByRole("dialog", { name: "Настройки профиля" })).toBeInTheDocument();
+    expect(getLocale()).toBe("ru");
+    expect(reloadForLocale).not.toHaveBeenCalled();
+  });
+
+  it("does not resend the language the account already holds", async () => {
+    server.use(http.get("/api/auth/me", () =>
+      HttpResponse.json(aSession({ user: { ...aSession().user, language: "ru" } }))));
+    const saved = recordLanguageSaves();
+    setup();
+    await openGeneral();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Сохранить" })).toBeEnabled());
+    await userEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+    expect(await screen.findByText("Настройки сохранены")).toBeInTheDocument();
+    expect(saved).toEqual([]);
   });
 
   it("reports a storage failure instead of announcing a saved preference", async () => {

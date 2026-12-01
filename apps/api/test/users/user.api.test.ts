@@ -113,6 +113,36 @@ describe("User API", () => {
     expect(response.body.error.message).toBe("Validation error");
   });
 
+  it("PUT /api/user/language stores each language on the account", async () => {
+    const created = await register();
+    for (const language of ["en", "ru"]) {
+      const response = await request(app).put("/api/user/language")
+        .set("Authorization", `Bearer ${created.body.accessToken}`)
+        .send({ language });
+
+      expect(response.status).toBe(204);
+      expect((await prisma.user.findUniqueOrThrow({ where: { email: account.email } })).language)
+        .toBe(language);
+    }
+  });
+
+  it("refuses a language the interface does not offer", async () => {
+    const created = await register();
+    const response = await request(app).put("/api/user/language")
+      .set("Authorization", `Bearer ${created.body.accessToken}`)
+      .send({ language: "de" });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.message).toBe("Validation error");
+    expect((await prisma.user.findUniqueOrThrow({ where: { email: account.email } })).language)
+      .toBeNull();
+  });
+
+  it("requires authentication to save a language", async () => {
+    const response = await request(app).put("/api/user/language").send({ language: "en" });
+    expect(response.status).toBe(401);
+  });
+
   it("rejects an avatar request without a PNG", async () => {
     const created = await register();
     const response = await request(app).put("/api/user/avatar")

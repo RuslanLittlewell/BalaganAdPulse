@@ -1,6 +1,6 @@
 import { AppError } from "#shared/domain/index.js";
 import type { TransactionContext } from "#shared/application/index.js";
-import { principalOf } from "../domain/identity-user.js";
+import { principalOf, type Language } from "../domain/identity-user.js";
 import {
   FAILURES_PER_ROUND,
   PASSWORD_RESET_REQUIRED,
@@ -313,6 +313,11 @@ export function createIdentityUseCases(dependencies: IdentityDependencies) {
           image: dependencies.clock.now().toISOString(),
           avatarPath,
         }),
+      );
+    },
+    setLanguage: async (userId: string, language: Language) => {
+      await dependencies.unitOfWork.run((context) =>
+        dependencies.users.setLanguage(context, userId, language),
       );
     },
   };

@@ -2,6 +2,7 @@ import { http } from "@/shared/lib/index.js";
 import type { TokenPair } from "@/shared/lib/index.js";
 import type { ModuleKey, Role } from "@adpulse/access-policy";
 import type { TariffSummary } from "@/entities/tariff/index.js";
+import type { Locale } from "@/shared/config/locale.js";
 
 export interface ClientRegistrationBody {
   client: {
@@ -61,7 +62,7 @@ export interface OrganizationSummary {
 }
 
 export interface AuthSession {
-  user: { id: string; name: string; email: string | null; login: string | null; image: string | null };
+  user: { id: string; name: string; email: string | null; login: string | null; image: string | null; language: Locale | null };
   platformAdmin: boolean;
   organization: OrganizationSummary | null;
   role: Role | null;
@@ -102,6 +103,7 @@ export const authApi = {
   },
   updateProfile: (body: UpdateProfileBody) =>
     http.patch<{ accessToken: string; refreshToken?: string }>("/user/profile", body),
+  saveLanguage: (language: Locale) => http.put<void>("/user/language", { language }),
 };
 
 export const passwordResetApi = {

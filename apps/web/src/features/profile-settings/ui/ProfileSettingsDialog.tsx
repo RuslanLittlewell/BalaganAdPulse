@@ -44,7 +44,7 @@ interface Fields {
 }
 
 export function ProfileSettingsDialog({ open, onClose, onAvatarSaved }: Props) {
-  const { user, updateProfile, loadProfile, saveAvatar } = useAuth();
+  const { user, updateProfile, loadProfile, saveAvatar, saveLanguage } = useAuth();
   const {
     register,
     reset,
@@ -64,6 +64,7 @@ export function ProfileSettingsDialog({ open, onClose, onAvatarSaved }: Props) {
   const [tab, setTab] = useState("account");
   const [locale, setLocale] = useState<Locale>(getLocale);
   const [theme, setSelectedTheme] = useState<Theme>(getPreferredTheme);
+  const [savingPreferences, setSavingPreferences] = useState(false);
   const { raise } = useAlerts();
 
   useEffect(() => {
@@ -114,16 +115,20 @@ export function ProfileSettingsDialog({ open, onClose, onAvatarSaved }: Props) {
     onAvatarSaved();
   }
 
-  function savePreferences() {
+  async function savePreferences() {
     if (!user) return;
+    setSavingPreferences(true);
     try {
+      if (locale !== user.language) await saveLanguage(locale);
       setTheme(theme);
       const changed = saveLocale(locale);
       onClose();
       if (changed) reloadForLocale();
       else raise(t("profile.preferencesSaved"), "success");
-    } catch {
-      raise(t("profile.saveFailed"));
+    } catch (error) {
+      raise(error instanceof ApiError ? error.message : t("profile.saveFailed"));
+    } finally {
+      setSavingPreferences(false);
     }
   }
 
@@ -156,7 +161,7 @@ export function ProfileSettingsDialog({ open, onClose, onAvatarSaved }: Props) {
               className="flex flex-col gap-5"
               onSubmit={(event) => {
                 event.preventDefault();
-                savePreferences();
+                void savePreferences();
               }}
             >
               <div className="flex flex-col gap-4 py-1">
@@ -190,7 +195,7 @@ export function ProfileSettingsDialog({ open, onClose, onAvatarSaved }: Props) {
                 <Button type="button" variant="outline" onClick={onClose}>
                   {t("action.cancel")}
                 </Button>
-                <Button type="submit" disabled={!user}>{t("action.save")}</Button>
+                <Button type="submit" disabled={!user || savingPreferences}>{t("action.save")}</Button>
               </DialogFooter>
             </form>
           </div>

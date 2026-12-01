@@ -5,7 +5,7 @@ import { assertAvatarPath, assertAvatarPng } from "#shared/presentation/avatar.j
 import { createRateLimit } from "#shared/presentation/rate-limit.js";
 import type { IdentityUseCases, SignInResult } from "#modules/identity/application/identity-use-cases.js";
 import {
-  loginSchema, passwordResetRequestSchema, passwordResetSchema, refreshSchema, registerSchema, updateProfileSchema,
+  languageSchema, loginSchema, passwordResetRequestSchema, passwordResetSchema, refreshSchema, registerSchema, updateProfileSchema,
 } from "./identity-schemas.js";
 import { clearAuthCookies, readCookie, REFRESH_COOKIE, setAuthCookies } from "./auth-cookies.js";
 
@@ -79,6 +79,10 @@ export function createIdentityHttpRouters(
   userRouter.patch("/profile", handle(async (req, res) => {
     const tokens = await useCases.updateProfile(userId(req), updateProfileSchema.parse(req.body));
     setAuthCookies(res, tokens); res.json(tokens);
+  }));
+  userRouter.put("/language", handle(async (req, res) => {
+    await useCases.setLanguage(userId(req), languageSchema.parse(req.body).language);
+    res.status(204).send();
   }));
   userRouter.put("/avatar", avatarUpload.single("image"), handle(async (req, res) => {
     if (!req.file) throw new AppError("validation", "Avatar PNG is required");

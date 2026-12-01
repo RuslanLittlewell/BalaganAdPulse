@@ -5,7 +5,7 @@ export const realtime = ws.link("ws://*/api/realtime");
 
 export const defaultHandlers = [
   http.get("/api/auth/me", () => HttpResponse.json({
-    user: { id: "user-1", name: "Buyer", email: "buyer@acme.com", login: null, image: null },
+    user: { id: "user-1", name: "Buyer", email: "buyer@acme.com", login: null, image: null, language: null },
     platformAdmin: false,
     organization: { id: "org-1", name: "AdPulse", slug: "adpulse", status: "ACTIVE" },
     role: "ADMIN",
@@ -20,6 +20,7 @@ export const defaultHandlers = [
       usage: { projects: 0, clients: 0, users: 1, adAccounts: 0 },
     },
   })),
+  http.put("/api/user/language", () => new HttpResponse(null, { status: 204 })),
   http.get("/api/user/profile", () => HttpResponse.json({
     name: "Buyer", email: "buyer@acme.com", login: null, image: null, avatarPath: null,
   })),

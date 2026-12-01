@@ -62,7 +62,7 @@ describe("the platform administrator's session", () => {
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
-      user: { id: user.id, name: "Owner", email: user.email, login: null, image: null },
+      user: { id: user.id, name: "Owner", email: user.email, login: null, image: null, language: null },
       platformAdmin: true,
       organization: null,
       role: null,

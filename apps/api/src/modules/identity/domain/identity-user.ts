@@ -1,3 +1,6 @@
+export const LANGUAGES = ["ru", "en"] as const;
+export type Language = (typeof LANGUAGES)[number];
+
 export interface IdentityUser {
   readonly id: string;
   readonly name: string;
@@ -9,6 +12,7 @@ export interface IdentityUser {
   readonly phone: string | null;
   readonly telegram: string | null;
   readonly isPlatformAdmin: boolean;
+  readonly language: Language | null;
 }
 
 export interface SessionPrincipal {

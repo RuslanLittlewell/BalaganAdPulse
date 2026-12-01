@@ -1,9 +1,17 @@
-import type { LeadWebSource } from "@/entities/lead/index.js";
+import type { LeadAd, LeadWebSource } from "@/entities/lead/index.js";
 import { t } from "@/shared/config/index.js";
 import { formatDateTime } from "@/shared/lib/index.js";
+import { Button } from "@/shared/ui/index.js";
 import { formatMetaFieldLabel } from "./LeadSourceSection.js";
 
-export function WebsiteSourceSection({ source, imported = false }: { source: LeadWebSource; imported?: boolean }) {
+export interface WebsiteSourceSectionProps {
+  source: LeadWebSource;
+  imported?: boolean;
+  ad?: LeadAd | null;
+  onPreview?: () => void;
+}
+
+export function WebsiteSourceSection({ source, imported = false, ad = null, onPreview }: WebsiteSourceSectionProps) {
   const title = imported ? t("crm.import.title") : t("crm.web.title");
   const facts = [
     { key: "utmSource", label: t("crm.web.utmSource"), value: source.utmSource },
@@ -13,6 +21,7 @@ export function WebsiteSourceSection({ source, imported = false }: { source: Lea
     { key: "utmTerm", label: t("crm.web.utmTerm"), value: source.utmTerm },
     { key: "pageUrl", label: t("crm.web.pageUrl"), value: source.pageUrl },
     { key: "referrer", label: t("crm.web.referrer"), value: source.referrer },
+    { key: "ad", label: t("crm.source.ad"), value: ad?.name ?? null },
     { key: "submittedAt", label: t("crm.source.submittedAt"), value: formatDateTime(source.submittedAt) },
   ].filter((fact): fact is { key: string; label: string; value: string } => Boolean(fact.value));
 
@@ -42,6 +51,12 @@ export function WebsiteSourceSection({ source, imported = false }: { source: Lea
             ))}
           </dl>
         </>
+      ) : null}
+
+      {ad && onPreview ? (
+        <Button type="button" variant="outline" size="sm" className="mt-2" onClick={onPreview}>
+          {t("crm.source.preview")}
+        </Button>
       ) : null}
     </section>
   );

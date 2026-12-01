@@ -167,6 +167,29 @@ describe("the panel's layout", () => {
     await userEvent.click(await screen.findByRole("radio", { name: "Информация" }));
     const source = await screen.findByRole("region", { name: "Источник: импорт" });
     expect(within(source).getByText("I want to know the price")).toBeInTheDocument();
+    expect(within(source).queryByText("Объявление")).toBeNull();
+    expect(within(source).queryByRole("button", { name: "Посмотреть креатив" })).toBeNull();
+  });
+
+  it("names the ad a website lead is linked to and opens its creative", async () => {
+    const ad = { id: "ad-1", name: "1 creo | vid | drafts", externalId: "120248687922910485" };
+    catalogue(theLead({
+      origin: "WEBSITE",
+      ad,
+      webSource: {
+        utmSource: "fb", utmMedium: null, utmCampaign: null, utmContent: null, utmTerm: "120248687922910485",
+        pageUrl: null, referrer: null, submittedAt: "2026-11-20T09:00:00.000Z", answers: [],
+      },
+    }));
+    const onPreviewCreative = vi.fn();
+    setup({ onPreviewCreative });
+
+    await userEvent.click(await screen.findByRole("radio", { name: "Информация" }));
+    const source = await screen.findByRole("region", { name: "Источник: сайт" });
+    expect(within(source).getByText("Объявление")).toBeInTheDocument();
+    expect(within(source).getByText("1 creo | vid | drafts")).toBeInTheDocument();
+    await userEvent.click(within(source).getByRole("button", { name: "Посмотреть креатив" }));
+    expect(onPreviewCreative.mock.calls).toEqual([[ad]]);
   });
 
   it("offers no Информация for a hand-made lead", async () => {

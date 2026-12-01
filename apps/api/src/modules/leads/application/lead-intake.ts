@@ -35,6 +35,7 @@ export interface LeadIntakeRepository {
   campaignByTag(context: TransactionContext, projectId: string, tag: string): Promise<string | null>;
   campaignInProject(context: TransactionContext, projectId: string, campaignId: string): Promise<string | null>;
   createWebsite(context: TransactionContext, input: WebsiteLeadInput): Promise<void>;
+  linkTaggedAds(context: TransactionContext, projectId: string): Promise<void>;
 }
 
 export function createLeadIntake(d: { intake: LeadIntakeRepository; ids: IdGenerator; unitOfWork: UnitOfWork; publish: (event: LeadEvent) => void }) {
@@ -65,6 +66,7 @@ export function createLeadIntake(d: { intake: LeadIntakeRepository; ids: IdGener
       const chosen = target.campaignId ? await d.intake.campaignInProject(context, projectId, target.campaignId) : null;
       const campaignId = chosen ?? (lead.utmCampaign ? await d.intake.campaignByTag(context, projectId, lead.utmCampaign) : null);
       await d.intake.createWebsite(context, { orgId, projectId, id: d.ids.generate(), lead, submittedAt: target.submittedAt, campaignId });
+      await d.intake.linkTaggedAds(context, projectId);
       return { created: true };
     },
     announce,

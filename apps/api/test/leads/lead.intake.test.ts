@@ -224,3 +224,141 @@ describe("attribution of imported leads", () => {
     expect(await prisma.lead.findFirstOrThrow({ where: { name: "Вручную" } })).toMatchObject({ campaignId: null, adId: null });
   });
 });
+
+describe("links website and imported leads to the ad their tags name", () => {
+  const AD = "120248687922910485";
+  const tags = { utmSource: null, utmMedium: null, utmCampaign: null, utmContent: null, utmTerm: null };
+  let website = 0;
+
+  async function seedAd(name: string, externalId = AD, target = projectId) {
+    const campaign = await prisma.campaign.create({ data: { projectId: target, name, channel: "META", externalId: `c-${name}-${target}`, position: 0 } });
+    const adSet = await prisma.adSet.create({ data: { campaignId: campaign.id, name: `${name} set`, externalId: `s-${name}-${target}`, position: 0 } });
+    const ad = await prisma.ad.create({ data: { adSetId: adSet.id, name: `${name} ad`, externalId, position: 0 } });
+    return { campaign, ad };
+  }
+
+  const arrive = (utm: Partial<typeof tags>, campaignId?: string) => unitOfWork.run((context) => intake.deliverWebsite(context, {
+    orgId, projectId, submittedAt: new Date("2026-11-20T10:00:00Z"), ...(campaignId ? { campaignId } : {}),
+    lead: { externalId: `w${++website}`, name: "Сайт", company: null, phone: null, email: null, pageUrl: null, referrer: null, answers: [], ...tags, ...utm },
+  }));
+  const websiteLead = () => prisma.lead.findFirstOrThrow({ where: { orgId, origin: "WEBSITE" }, orderBy: { createdAt: "desc" } });
+
+  it.each(["utmSource", "utmMedium", "utmCampaign", "utmContent", "utmTerm"] as const)("links the ad and its campaign named in %s", async (tag) => {
+    const { campaign, ad } = await seedAd("Весна");
+
+    await arrive({ [tag]: AD });
+
+    expect(await websiteLead()).toMatchObject({ adId: ad.id, campaignId: campaign.id });
+  });
+
+  it("finds the ID among other words of a tag", async () => {
+    const { ad } = await seedAd("Весна");
+
+    await arrive({ utmContent: `ag:${AD} | 1 creo | vid | 18.11.26` });
+
+    expect(await websiteLead()).toMatchObject({ adId: ad.id });
+  });
+
+  it("links a lead once a later advertising import brings its ad, and announces the board", async () => {
+    await arrive({ utmTerm: AD });
+    expect(await websiteLead()).toMatchObject({ adId: null, campaignId: null });
+    const { campaign, ad } = await seedAd("Весна");
+
+    await intake.link(projectId);
+
+    expect(await websiteLead()).toMatchObject({ adId: ad.id, campaignId: campaign.id });
+    expect(publish).toHaveBeenCalledExactlyOnceWith({ kind: "crm.changed", orgId, board: projectId, resources: ['leads', 'records', 'counts'] });
+  });
+
+  it("keeps a quiz lead in its campaign and links no ad of another campaign", async () => {
+    const spring = await seedAd("Весна", "100000000000001");
+    await seedAd("Осень");
+
+    await arrive({ utmTerm: AD }, spring.campaign.id);
+
+    expect(await websiteLead()).toMatchObject({ adId: null, campaignId: spring.campaign.id });
+  });
+
+  it("links the ad of the lead's own campaign", async () => {
+    const { campaign, ad } = await seedAd("Весна");
+
+    await arrive({ utmTerm: AD }, campaign.id);
+
+    expect(await websiteLead()).toMatchObject({ adId: ad.id, campaignId: campaign.id });
+  });
+
+  it("links no ad when the tags name two ads of the project", async () => {
+    await seedAd("Весна");
+    await seedAd("Осень", "120248687922910999");
+
+    await arrive({ utmTerm: AD, utmContent: "120248687922910999" });
+
+    expect(await websiteLead()).toMatchObject({ adId: null, campaignId: null });
+  });
+
+  it("does not link an ad of another project", async () => {
+    const other = await seedProject("unused", "Другой");
+    await seedAd("Весна", AD, other.projectId);
+
+    await arrive({ utmTerm: AD });
+
+    expect(await websiteLead()).toMatchObject({ adId: null, campaignId: null });
+  });
+
+  async function seedAdSet(externalId: string, adNames: readonly string[]) {
+    const campaign = await prisma.campaign.create({ data: { projectId, name: "US | MN | Leads", channel: "META", externalId: "120248687157100001", position: 0 } });
+    const adSet = await prisma.adSet.create({ data: { campaignId: campaign.id, name: "Broad | 18-65 | 50$", externalId, position: 0 } });
+    const ads = [];
+    for (const [position, name] of adNames.entries()) {
+      ads.push(await prisma.ad.create({ data: { adSetId: adSet.id, name, externalId: `12024868715710${position}999`, position } }));
+    }
+    return { campaign, ads };
+  }
+
+  it("links the ad its set's ID and its name in the tags point to", async () => {
+    const { campaign, ads } = await seedAdSet("120248687157100485", [
+      "3 creo | vid | broad - Nadia | 18.11.26", "1 creo | vid | broad - house | 18.11.26", "2 creo | vid | broad - Denis | 18.11.26",
+    ]);
+
+    await arrive({ utmTerm: "120248687157100485", utmContent: "1 creo | vid | broad - house | 18.11.26" });
+
+    expect(await websiteLead()).toMatchObject({ adId: ads[1]!.id, campaignId: campaign.id });
+  });
+
+  it("matches the ad name ignoring letter case and surrounding spaces", async () => {
+    const { ads } = await seedAdSet("120248687157100485", ["Видео Весна", "Видео Осень"]);
+
+    await arrive({ utmTerm: "120248687157100485", utmContent: "  видео осень " });
+
+    expect(await websiteLead()).toMatchObject({ adId: ads[1]!.id });
+  });
+
+  it("links the only ad of the set the tags name", async () => {
+    const { ads } = await seedAdSet("120248687157100485", ["Единственное"]);
+
+    await arrive({ utmTerm: "120248687157100485" });
+
+    expect(await websiteLead()).toMatchObject({ adId: ads[0]!.id });
+  });
+
+  it("links no ad when the set has several ads and no tag names one of them", async () => {
+    await seedAdSet("120248687157100485", ["Видео Весна", "Видео Осень"]);
+
+    await arrive({ utmTerm: "120248687157100485", utmContent: "Другое видео" });
+
+    expect(await websiteLead()).toMatchObject({ adId: null, campaignId: null });
+  });
+
+  it("keeps the ad a lead is already linked to", async () => {
+    const first = await seedAd("Весна", "100000000000001");
+    await seedAd("Осень");
+    await arrive({ utmTerm: AD });
+    const lead = await websiteLead();
+    await prisma.lead.update({ where: { id: lead.id }, data: { adId: first.ad.id, campaignId: first.campaign.id } });
+
+    await intake.link(projectId);
+
+    expect(await websiteLead()).toMatchObject({ adId: first.ad.id, campaignId: first.campaign.id });
+    expect(publish).not.toHaveBeenCalled();
+  });
+});

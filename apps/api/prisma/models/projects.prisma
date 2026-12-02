@@ -6,6 +6,19 @@ enum SummaryTile {
   RESULTS
   CPC
   KPI
+  REACH
+  FREQUENCY
+  CPM
+  CTR
+  CPL
+  CR
+  Q_LEADS
+  Q_RESULTS
+  CPQL
+  CLIENTS
+  CAC
+  SALES
+  ROAS
 
   @@map("summary_tile")
 }
@@ -20,6 +33,7 @@ model Project {
   avatarPath           String?                 @map("avatar_path")
   position             Int
   campaignCrm          Boolean                 @default(false) @map("campaign_crm")
+  qColumn              String?                 @map("q_column") @db.VarChar(36)
   createdAt            DateTime                @default(now()) @map("created_at")
   updatedAt            DateTime                @updatedAt @map("updated_at")
   campaigns            Campaign[]

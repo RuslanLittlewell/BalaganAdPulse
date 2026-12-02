@@ -71,6 +71,7 @@ export interface IntegrationRepository {
   queue(id: string, now: Date): Promise<void>;
   setLeadsEnabled(id: string, enabled: boolean, now: Date): Promise<void>;
   holdsFigures(projectId: string): Promise<boolean>;
+  activity(projectId: string, now: Date): Promise<Map<string, { spendDays: number; leadCount: number }>>;
   adoptCurrency(context: TransactionContext, projectId: string, currency: string): Promise<void>;
 }
 export interface IntegrationDependencies {

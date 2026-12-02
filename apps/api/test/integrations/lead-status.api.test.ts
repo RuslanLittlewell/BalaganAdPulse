@@ -51,3 +51,25 @@ it("shows no lead status to members who cannot update the project", async () => 
     expect(JSON.stringify(read.body)).not.toMatch(/ACCESS_REQUIRED|leads/);
   }
 });
+
+it("reports a source that lost lead access as red", async () => {
+  await prisma.projectIntegration.updateMany({ where: { projectId }, data: { leadsEnabled: true } });
+  const read = await request(app).get(path()).set(auth);
+  expect(read.body[0].health).toEqual({ state: "RED", reason: "ACCESS" });
+});
+
+it("reports a healthy source as green and one with three days of spend and no leads as yellow", async () => {
+  const now = new Date();
+  await prisma.projectIntegration.updateMany({ where: { projectId }, data: { leadsStatus: "OK", leadsLastError: null, lastSuccessAt: now, leadsLastSuccessAt: now } });
+  expect((await request(app).get(path()).set(auth)).body[0].health).toEqual({ state: "GREEN", reason: null });
+
+  const campaign = await prisma.campaign.create({ data: { projectId, name: "Spend", channel: "META", externalId: "spend-1", sourceAccountId: "123", position: 0 } });
+  for (const days of [1, 2, 3]) {
+    const date = new Date(now.getTime() - days * 86_400_000);
+    await prisma.campaignDailyMetric.create({ data: { campaignId: campaign.id, date: new Date(date.toISOString().slice(0, 10)), spend: "10", impressions: 1, clicks: 1 } });
+  }
+  expect((await request(app).get(path()).set(auth)).body[0].health).toEqual({ state: "YELLOW", reason: "NO_LEADS" });
+
+  await prisma.lead.create({ data: { orgId: (await prisma.project.findUniqueOrThrow({ where: { id: projectId }, include: { client: true } })).client.orgId, projectId, name: "Lead", campaignId: campaign.id, createdAt: new Date(now.getTime() - 86_400_000) } });
+  expect((await request(app).get(path()).set(auth)).body[0].health).toEqual({ state: "GREEN", reason: null });
+});

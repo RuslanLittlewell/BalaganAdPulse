@@ -54,13 +54,13 @@ describe("board columns", () => {
 
     const meeting = await addColumn("  Встреча  ");
     expect(meeting.status).toBe(201);
-    expect(meeting.body).toEqual({ id: expect.any(String), kind: "CUSTOM", name: "Встреча", position: 0, color: "gray" });
+    expect(meeting.body).toEqual({ id: expect.any(String), kind: "CUSTOM", name: "Встреча", position: 0, color: "gray", success: false });
     await addColumn("Договор").expect(201);
 
     expect(await listColumns()).toEqual([
       ...FIXED,
-      { id: meeting.body.id, kind: "CUSTOM", name: "Встреча", position: 0, color: "gray" },
-      { id: expect.any(String), kind: "CUSTOM", name: "Договор", position: 1, color: "gray" },
+      { id: meeting.body.id, kind: "CUSTOM", name: "Встреча", position: 0, color: "gray", success: false },
+      { id: expect.any(String), kind: "CUSTOM", name: "Договор", position: 1, color: "gray", success: false },
     ]);
     expect(await listColumns(otherProjectId)).toEqual(FIXED);
   });
@@ -143,7 +143,7 @@ describe("board columns", () => {
       ["Встреча", "Новый", "Квалифицированный", "Целевой", "КП"],
     );
     expect(await listColumns()).toEqual([
-      { id: meeting.id, kind: "CUSTOM", name: "Встреча", position: 0, color: "gray" },
+      { id: meeting.id, kind: "CUSTOM", name: "Встреча", position: 0, color: "gray", success: false },
       ...FIXED,
     ]);
   });
@@ -181,8 +181,8 @@ describe("board columns", () => {
       ["Встреча 1", "NEW", 3],
     ]);
     expect((await listColumns()).slice(4)).toEqual([
-      { id: first.id, kind: "CUSTOM", name: "Первый", position: 0, color: "gray" },
-      { id: last.id, kind: "CUSTOM", name: "Последний", position: 1, color: "gray" },
+      { id: first.id, kind: "CUSTOM", name: "Первый", position: 0, color: "gray", success: false },
+      { id: last.id, kind: "CUSTOM", name: "Последний", position: 1, color: "gray", success: false },
     ]);
   });
 });
@@ -324,7 +324,7 @@ describe("column colors", () => {
     const response = await request(app).patch(`${columns()}/${meeting.id}`).set(auth).send({ color: "purple" });
 
     expect(response.status).toBe(200);
-    expect(response.body.slice(4)).toEqual([{ id: meeting.id, kind: "CUSTOM", name: "Встреча", position: 0, color: "purple" }]);
+    expect(response.body.slice(4)).toEqual([{ id: meeting.id, kind: "CUSTOM", name: "Встреча", position: 0, color: "purple", success: false }]);
     expect(await listLeads()).toEqual([expect.objectContaining({ id: lead.id, stage: meeting.id })]);
     const event = await prisma.auditEvent.findFirstOrThrow({ where: { entityType: "lead-column", action: "UPDATE" } });
     expect(event.changes).toMatchObject({ before: { color: "gray" }, after: { color: "purple" } });

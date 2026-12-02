@@ -1230,6 +1230,10 @@ docker compose up -d db storage-init
 npm test
 ```
 
+The API tests are integration tests: they call the Express app with Supertest against the real
+database. The web app has no component or page tests. `npm run test:web` runs only the tests of
+logic and hooks that render no interface.
+
 ## Documentation
 
 - [CONTRIBUTING.md](CONTRIBUTING.md) — commit conventions and development workflow

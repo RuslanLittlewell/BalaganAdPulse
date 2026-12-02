@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { EmptyState, Tabs, useAlerts } from "@/shared/ui/index.js";
+import { EmptyState, UnderlineTabs, useAlerts } from "@/shared/ui/index.js";
+import { BarChart3Icon, FileTextIcon } from "lucide-react";
+import { useProjectDocuments } from "@/entities/project-document/index.js";
 import { t } from "@/shared/config/index.js";
 import { projectDocumentsPath, projectPath } from "@/shared/lib/index.js";
 import { useClients } from "@/entities/client/index.js";
@@ -27,6 +29,7 @@ export function ProjectPage() {
   const readsDocuments = useCan("read", "project-document");
   const shares = useCan("update", "share-link");
   const [sharing, setSharing] = useState(false);
+  const documents = useProjectDocuments(projectId ?? "", readsDocuments && projectId != null);
   const { documentId } = useParams<{ documentId?: string }>();
   const inDocuments = readsDocuments && /\/documents(\/|$)/.test(location.pathname);
 
@@ -55,17 +58,15 @@ export function ProjectPage() {
       )}
       {shares ? <ShareDialog key={project.id} projectId={project.id} open={sharing} onClose={() => setSharing(false)} /> : null}
       {readsDocuments && !previewing ? (
-        <div className="border-b border-border pb-3">
-          <Tabs
-            items={[
-              { id: "overview", label: t("project.tab.overview") },
-              { id: "documents", label: t("project.tab.documents") },
-            ]}
-            activeId={inDocuments ? "documents" : "overview"}
-            onSelect={(id) => navigate(`${id === "documents" ? projectDocumentsPath(project.id) : projectPath(project.id)}${location.search}`)}
-            ariaLabel={t("project.sections")}
-          />
-        </div>
+        <UnderlineTabs
+          items={[
+            { id: "overview", label: t("project.tab.overview"), icon: <BarChart3Icon /> },
+            { id: "documents", label: t("project.tab.documents"), icon: <FileTextIcon />, count: documents.data?.length },
+          ]}
+          activeId={inDocuments ? "documents" : "overview"}
+          onSelect={(id) => navigate(`${id === "documents" ? projectDocumentsPath(project.id) : projectPath(project.id)}${location.search}`)}
+          ariaLabel={t("project.sections")}
+        />
       ) : null}
       {inDocuments && !previewing ? (
         <ProjectDocuments

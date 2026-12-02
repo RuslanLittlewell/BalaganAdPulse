@@ -38,6 +38,7 @@ model LeadColumn {
   afterStage LeadStage?   @map("after_stage")
   position   Int          @default(0)
   color      String       @default("gray") @db.VarChar(16)
+  success    Boolean      @default(false)
   leads      Lead[]
   createdAt  DateTime     @default(now()) @map("created_at")
   updatedAt  DateTime     @updatedAt @map("updated_at")

@@ -63,14 +63,22 @@ export interface LeadColumnRecord {
   afterStage: LeadStage | null;
   position: number;
   color: OptionColor;
+  success: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
+export interface CrmFigures { qLeads: number; clients: number; sales: string }
+export interface ProjectCrmFigures extends CrmFigures {
+  projectId: string;
+  hasSuccessColumn: boolean;
+  campaigns: ({ campaignId: string } & CrmFigures)[];
+}
+export const DEFAULT_Q_COLUMN: LeadStage = 'QUALIFIED';
 export type BoardColumn =
   | { id: LeadStage; kind: 'FIXED'; name: string; renamed: boolean; position: number; color: OptionColor }
-  | { id: string; kind: 'CUSTOM'; name: string; position: number; color: OptionColor };
-export function customColumnOf({ id, name, position, color }: LeadColumnRecord): BoardColumn {
-  return { id, kind: 'CUSTOM', name, position, color };
+  | { id: string; kind: 'CUSTOM'; name: string; position: number; color: OptionColor; success: boolean };
+export function customColumnOf({ id, name, position, color, success }: LeadColumnRecord): BoardColumn {
+  return { id, kind: 'CUSTOM', name, position, color, success };
 }
 export function boardColumns(custom: readonly LeadColumnRecord[], names: StageNames = {}): BoardColumn[] {
   const after = (stage: LeadStage | null) =>
@@ -151,4 +159,4 @@ export interface LeadRecord extends LeadFields {
   createdAt: Date;
   updatedAt: Date;
 }
-export interface LeadBoard { key: string; label: string; clientId: string; clientName: string; campaignCrm: boolean }
+export interface LeadBoard { key: string; label: string; clientId: string; clientName: string; campaignCrm: boolean; qColumn: string }

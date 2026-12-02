@@ -40,6 +40,7 @@ function fixture(options: { configured?: boolean; connected?: Integration[]; fig
       return row;
     }),
     holdsFigures: vi.fn(async () => options.figures ?? false),
+    activity: vi.fn(async () => new Map()),
     adoptCurrency: vi.fn(async () => {}),
   };
   const google = {

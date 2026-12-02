@@ -3,5 +3,5 @@ export type { AccountTiles, ChosenTiles, SummaryAccount, SummaryOwner } from "./
 export { summaryTilesKey, useChooseSummaryTiles, useSummaryTiles } from "./api/queries.js";
 export type { TileChoice } from "./api/queries.js";
 export { tilesOf } from "./model/accounts.js";
-export { MAX_SUMMARY_TILES, SUMMARY_TILES } from "./model/catalogue.js";
-export type { SummaryTile } from "./model/catalogue.js";
+export { CRM_TILES, MAX_SUMMARY_TILES, SUMMARY_SECTIONS, SUMMARY_TILES } from "./model/catalogue.js";
+export type { SummarySectionKey, SummaryTile } from "./model/catalogue.js";

@@ -67,12 +67,19 @@ export function createIntegrationUseCases(d: IntegrationDependencies) {
     );
   };
 
+  const presentRead = async (projectId: string, id: string) => {
+    const now = d.clock.now();
+    const row = await d.repository.read(projectId, id);
+    if (!row) return null;
+    return publicIntegration(row, (await d.repository.activity(projectId, now)).get(row.accountId), now);
+  };
+
   return {
     list: async (actor: ActorContext, projectId: string) => {
       await reach(actor, projectId);
-      return (await d.repository.list(projectId)).map(
-        (row) => publicIntegration(row)!,
-      );
+      const now = d.clock.now();
+      const [rows, activity] = await Promise.all([d.repository.list(projectId), d.repository.activity(projectId, now)]);
+      return rows.map((row) => publicIntegration(row, activity.get(row.accountId), now)!);
     },
 
     connect: async (
@@ -153,7 +160,7 @@ export function createIntegrationUseCases(d: IntegrationDependencies) {
       if (found.provider !== "META")
         throw new AppError("validation", "Lead import is available for Meta only");
       await d.repository.setLeadsEnabled(id, enabled, d.clock.now());
-      return publicIntegration(await d.repository.read(projectId, id));
+      return presentRead(projectId, id);
     },
 
     disconnect: async (actor: ActorContext, projectId: string, id: string) => {
@@ -283,7 +290,7 @@ export function createIntegrationUseCases(d: IntegrationDependencies) {
     sync: async (actor: ActorContext, projectId: string, id: string) => {
       await connection(actor, projectId, id);
       await d.repository.queue(id, d.clock.now());
-      return publicIntegration(await d.repository.read(projectId, id));
+      return presentRead(projectId, id);
     },
   };
 }

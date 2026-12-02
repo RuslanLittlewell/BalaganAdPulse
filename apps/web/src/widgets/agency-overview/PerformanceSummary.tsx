@@ -56,17 +56,26 @@ import {
   MAX_SUMMARY_TILES,
   movedTo,
   sameOrder,
+  CRM_TILES,
+  SUMMARY_SECTIONS,
   SUMMARY_TILES,
   toggledTiles,
   type SummaryTile,
   type TileDrag,
 } from "./summaryTiles.js";
+import { tileChange, valueOf, type CrmTotals } from "./cardChange.js";
+import { ChangeLine } from "./ChangeLine.js";
 
 export interface PerformanceSummaryProps {
   tiles: readonly SummaryTile[];
   onTilesChange?: (tiles: SummaryTile[]) => void;
   range: { from: string; to: string };
   performance?: Performance;
+  previous?: Performance;
+  previousCurrencyPerformances?: CurrencyPerformance[];
+  crm?: CrmTotals;
+  previousCrm?: CrmTotals;
+  crmEnabled?: boolean;
   currency?: Currency;
   currencyPerformances?: CurrencyPerformance[];
   kpi?: { scope: KpiScope; canEdit: boolean; part?: ProjectKpiPart; projectFigures?: KpiFigures };
@@ -80,6 +89,19 @@ const LABELS: Record<SummaryTile, string> = {
   RESULTS: t("metric.results"),
   CPC: t("metric.cpc"),
   KPI: t("summary.kpi"),
+  REACH: t("metric.reach"),
+  FREQUENCY: t("metric.frequency"),
+  CPM: t("metric.cpm"),
+  CTR: t("metric.ctr"),
+  CPL: t("metric.cpa"),
+  CR: t("metric.cr"),
+  Q_LEADS: t("metric.qLeads"),
+  Q_RESULTS: t("metric.qResults"),
+  CPQL: t("metric.cpql"),
+  CLIENTS: t("metric.clients"),
+  CAC: t("metric.cac"),
+  SALES: t("metric.sales"),
+  ROAS: t("metric.roas"),
 };
 
 const SILENT: Announcements = {
@@ -150,11 +172,37 @@ function SummaryCell({
   );
 }
 
+const MONETARY: ReadonlySet<SummaryTile> = new Set(["SPEND", "CPM", "CPC", "CPL", "CPQL", "CAC", "SALES", "ROAS"]);
+
+function totalsOf(currencyPerformances: CurrencyPerformance[] | undefined, performance: Performance | undefined): Performance {
+  if (!currencyPerformances) return performance ?? EMPTY_PERFORMANCE;
+  const groups = currencyPerformances.length ? currencyPerformances : [{ currency: null, performance: performance ?? EMPTY_PERFORMANCE }];
+  const total = groups.reduce(
+    (sum, group) => ({
+      ...sum,
+      impressions: sum.impressions + group.performance.impressions,
+      reach: sum.reach + group.performance.reach,
+      clicks: sum.clicks + group.performance.clicks,
+      conversions: sum.conversions + group.performance.conversions,
+      results: sum.results + group.performance.results,
+    }),
+    { ...EMPTY_PERFORMANCE },
+  );
+  total.ctr = total.impressions ? (total.clicks * 100) / total.impressions : null;
+  total.frequency = total.reach ? total.impressions / total.reach : null;
+  return total;
+}
+
 export function PerformanceSummary({
   tiles,
   onTilesChange,
   range,
   performance,
+  previous,
+  previousCurrencyPerformances,
+  crm,
+  previousCrm,
+  crmEnabled = crm !== undefined,
   currency = "RUB",
   currencyPerformances,
   kpi,
@@ -162,27 +210,27 @@ export function PerformanceSummary({
   const groups = currencyPerformances?.length
     ? currencyPerformances
     : [{ currency, performance: performance ?? EMPTY_PERFORMANCE }];
-  const figures = currencyPerformances
-    ? groups.reduce(
-        (total, group) => ({
-          ...total,
-          impressions: total.impressions + group.performance.impressions,
-          reach: total.reach + group.performance.reach,
-          clicks: total.clicks + group.performance.clicks,
-          conversions: total.conversions + group.performance.conversions,
-          results: total.results + group.performance.results,
-        }),
-        { ...EMPTY_PERFORMANCE },
-      )
-    : (performance ?? EMPTY_PERFORMANCE);
-  if (currencyPerformances) {
-    figures.ctr = figures.impressions
-      ? (figures.clicks * 100) / figures.impressions
-      : null;
-    figures.frequency = figures.reach
-      ? figures.impressions / figures.reach
-      : null;
-  }
+  const figures = totalsOf(currencyPerformances, performance);
+  const previousGroups = previousCurrencyPerformances?.length
+    ? previousCurrencyPerformances
+    : previous
+      ? [{ currency, performance: previous }]
+      : [];
+  const previousFigures = previousGroups.length || previous
+    ? totalsOf(previousCurrencyPerformances, previous)
+    : null;
+  const changeOf = (tile: SummaryTile, was: (p: Performance, c: Currency) => string): ReactNode => {
+    if (previousFigures === null) return undefined;
+    const single = groups.length === 1 && previousGroups.length === 1;
+    const change = MONETARY.has(tile)
+      ? single
+        ? tileChange(tile, { ...groups[0]!.performance, crm }, { ...previousGroups[0]!.performance, crm: previousCrm })
+        : null
+      : tileChange(tile, { ...figures, crm }, { ...previousFigures, crm: previousCrm });
+    if (change === null) return undefined;
+    const source = MONETARY.has(tile) ? previousGroups[0]!.performance : previousFigures;
+    return <ChangeLine change={change} was={was(source, (groups[0]?.currency ?? currency) as Currency)} />;
+  };
   const monetary = (
     format: (p: Performance, currency: Currency) => ReactNode,
   ) => (
@@ -194,6 +242,19 @@ export function PerformanceSummary({
       ))}
     </>
   );
+  const crmCard = (tile: SummaryTile, format: (value: number, currency: Currency) => string, was: (previousValue: number, currency: Currency) => string) => {
+    const money = MONETARY.has(tile);
+    const unit = (groups[0]?.currency ?? currency) as Currency;
+    const single = groups.length === 1;
+    const own = money ? (single ? { ...groups[0]!.performance, crm } : null) : { ...figures, crm };
+    const value = own ? valueOf(tile, own) : null;
+    const before = money && previousGroups.length === 1 ? { ...previousGroups[0]!.performance, crm: previousCrm } : !money && previousFigures ? { ...previousFigures, crm: previousCrm } : null;
+    const previousValue = before ? valueOf(tile, before) : null;
+    return {
+      value: value === null ? "—" : format(value, unit),
+      hint: previousValue === null ? changeOf(tile, () => "—") : changeOf(tile, () => was(previousValue, unit)),
+    };
+  };
   const [configuring, setConfiguring] = useState(false);
   const [drag, setDragState] = useState<TileDrag | null>(null);
   const [dropped, setDropped] = useState<{ order: SummaryTile[]; from: string } | null>(null);
@@ -205,7 +266,7 @@ export function PerformanceSummary({
   const configurable = onTilesChange !== undefined;
 
   const offered = SUMMARY_TILES.filter(
-    (tile) => tile !== "KPI" || kpi !== undefined,
+    (tile) => (tile !== "KPI" || kpi !== undefined) && (!CRM_TILES.includes(tile) || crmEnabled),
   );
   const chosen = chosenTiles(tiles, offered);
   const atLimit = chosen.length >= MAX_SUMMARY_TILES;
@@ -252,9 +313,7 @@ export function PerformanceSummary({
             value={monetary((p, c) => (
               <RollingNumber value={formatCurrency(p.spend, c)} />
             ))}
-            hint={monetary(
-              (p, c) => `${t("metric.cpm")} ${formatRatio(p.cpm, c)}`,
-            )}
+            hint={changeOf("SPEND", (p, c) => formatCurrency(p.spend, c))}
           />
         );
       case "IMPRESSIONS":
@@ -263,7 +322,34 @@ export function PerformanceSummary({
             className="h-full"
             label={LABELS.IMPRESSIONS}
             value={formatCount(figures.impressions)}
-            hint={`${t("metric.frequency")} ${formatMultiple(figures.frequency)}`}
+            hint={changeOf("IMPRESSIONS", (p) => formatCount(p.impressions))}
+          />
+        );
+      case "REACH":
+        return (
+          <MetricCard
+            className="h-full"
+            label={LABELS.REACH}
+            value={formatCount(figures.reach)}
+            hint={changeOf("REACH", (p) => formatCount(p.reach))}
+          />
+        );
+      case "FREQUENCY":
+        return (
+          <MetricCard
+            className="h-full"
+            label={LABELS.FREQUENCY}
+            value={formatMultiple(figures.frequency)}
+            hint={changeOf("FREQUENCY", (p) => formatMultiple(p.frequency))}
+          />
+        );
+      case "CPM":
+        return (
+          <MetricCard
+            className="h-full"
+            label={LABELS.CPM}
+            value={monetary((p, c) => <RollingNumber value={formatRatio(p.cpm, c)} />)}
+            hint={changeOf("CPM", (p, c) => formatRatio(p.cpm, c))}
           />
         );
       case "CLICKS":
@@ -272,7 +358,16 @@ export function PerformanceSummary({
             className="h-full"
             label={LABELS.CLICKS}
             value={formatCount(figures.clicks)}
-            hint={`${t("metric.ctr")} ${formatPercent(figures.ctr)}`}
+            hint={changeOf("CLICKS", (p) => formatCount(p.clicks))}
+          />
+        );
+      case "CTR":
+        return (
+          <MetricCard
+            className="h-full"
+            label={LABELS.CTR}
+            value={formatPercent(figures.ctr)}
+            hint={changeOf("CTR", (p) => formatPercent(p.ctr))}
           />
         );
       case "CONVERSIONS":
@@ -281,9 +376,25 @@ export function PerformanceSummary({
             className="h-full"
             label={LABELS.CONVERSIONS}
             value={formatCount(figures.conversions)}
-            hint={monetary(
-              (p, c) => `${t("metric.cpa")} ${formatRatio(p.cpa, c)}`,
-            )}
+            hint={changeOf("CONVERSIONS", (p) => formatCount(p.conversions))}
+          />
+        );
+      case "CPL":
+        return (
+          <MetricCard
+            className="h-full"
+            label={LABELS.CPL}
+            value={monetary((p, c) => <RollingNumber value={formatRatio(p.cpa, c)} />)}
+            hint={changeOf("CPL", (p, c) => formatRatio(p.cpa, c))}
+          />
+        );
+      case "CR":
+        return (
+          <MetricCard
+            className="h-full"
+            label={LABELS.CR}
+            value={formatPercent(figures.clicks ? (figures.conversions * 100) / figures.clicks : null)}
+            hint={changeOf("CR", (p) => formatPercent(p.clicks ? (p.conversions * 100) / p.clicks : null))}
           />
         );
       case "RESULTS":
@@ -292,9 +403,7 @@ export function PerformanceSummary({
             className="h-full"
             label={LABELS.RESULTS}
             value={formatCount(figures.results)}
-            hint={monetary(
-              (p, c) => `${t("metric.costPerResult")} ${formatRatio(p.costPerResult, c)}`,
-            )}
+            hint={changeOf("RESULTS", (p) => formatCount(p.results))}
           />
         );
       case "CPC":
@@ -305,9 +414,31 @@ export function PerformanceSummary({
             value={monetary((p, c) => (
               <RollingNumber value={formatRatio(p.cpc, c)} />
             ))}
-            hint={`${t("metric.reach")} ${formatCount(figures.reach)}`}
+            hint={changeOf("CPC", (p, c) => formatRatio(p.cpc, c))}
           />
         );
+      case "Q_LEADS":
+      case "Q_RESULTS": {
+        const card = crmCard(tile, (value) => formatCount(value), (value) => formatCount(value));
+        return <MetricCard className="h-full" label={LABELS[tile]} value={card.value} hint={card.hint} />;
+      }
+      case "CPQL":
+      case "CAC": {
+        const card = crmCard(tile, (value, c) => formatRatio(value, c), (value, c) => formatRatio(value, c));
+        return <MetricCard className="h-full" label={LABELS[tile]} value={card.value} hint={card.hint} />;
+      }
+      case "CLIENTS": {
+        const card = crmCard(tile, (value) => formatCount(value), (value) => formatCount(value));
+        return <MetricCard className="h-full" label={LABELS[tile]} value={card.value} hint={card.hint} />;
+      }
+      case "SALES": {
+        const card = crmCard(tile, (value, c) => formatCurrency(value, c), (value, c) => formatCurrency(value, c));
+        return <MetricCard className="h-full" label={LABELS[tile]} value={card.value} hint={card.hint} />;
+      }
+      case "ROAS": {
+        const card = crmCard(tile, (value) => formatMultiple(value), (value) => formatMultiple(value));
+        return <MetricCard className="h-full" label={LABELS[tile]} value={card.value} hint={card.hint} />;
+      }
       case "KPI":
         return kpi ? (
           <KpiTile
@@ -409,33 +540,45 @@ export function PerformanceSummary({
               {atLimit ? t("summary.limit") : t("summary.choose")}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid auto-rows-fr gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {offered.map((tile) => {
-              const selected = chosen.includes(tile);
+          <div className="flex flex-col gap-5">
+            {SUMMARY_SECTIONS.map((section) => {
+              const inSection = section.tiles.filter((tile) => offered.includes(tile));
+              if (inSection.length === 0) return null;
               return (
-                <button
-                  key={tile}
-                  type="button"
-                  aria-label={LABELS[tile]}
-                  aria-pressed={selected}
-                  data-selected={selected ? "true" : "false"}
-                  disabled={!selected && atLimit}
-                  onClick={() =>
-                    onTilesChange?.(toggledTiles(tiles, tile, offered))
-                  }
-                  className={cn(
-                    "h-full rounded-xl border-2 p-1 text-left transition-colors",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    "disabled:cursor-not-allowed disabled:opacity-50",
-                    selected
-                      ? "border-primary bg-primary/5"
-                      : "border-transparent hover:border-border",
-                  )}
-                >
-                  <div className="pointer-events-none h-full">
-                    {render(tile, { preview: true })}
+                <section key={section.key} aria-labelledby={`summary-section-${section.key}`} className="flex flex-col gap-2">
+                  <div>
+                    <h3 id={`summary-section-${section.key}`} className="text-sm font-semibold text-foreground">
+                      {t(`summary.section.${section.key}`)}
+                    </h3>
+                    <p className="text-xs text-muted-foreground">{t(`summary.section.${section.key}.note`)}</p>
                   </div>
-                </button>
+                  <div className="grid auto-rows-fr gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {inSection.map((tile) => {
+                      const selected = chosen.includes(tile);
+                      return (
+                        <button
+                          key={tile}
+                          type="button"
+                          aria-label={LABELS[tile]}
+                          aria-pressed={selected}
+                          data-selected={selected ? "true" : "false"}
+                          disabled={!selected && atLimit}
+                          onClick={() => onTilesChange?.(toggledTiles(tiles, tile, offered))}
+                          className={cn(
+                            "h-full rounded-xl border-2 p-1 text-left transition-colors",
+                            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            "disabled:cursor-not-allowed disabled:opacity-50",
+                            selected ? "border-primary bg-primary/5" : "border-transparent hover:border-border",
+                          )}
+                        >
+                          <div className="pointer-events-none h-full">
+                            {render(tile, { preview: true })}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
               );
             })}
           </div>

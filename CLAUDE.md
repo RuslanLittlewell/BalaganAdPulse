@@ -32,12 +32,12 @@ the stack, layout and commands.
   mood, lowercase, no trailing period. Full type table and examples in
   [CONTRIBUTING.md](CONTRIBUTING.md). Do not commit without an explicit request.
 - **Implementation first, then tests** — for each slice, write the implementation
-  first, then cover it with tests and see them pass.
-- **No tests for styles** — never assert on CSS classes, inline styles or computed
-  colours, spacing and borders. Styling is changed on sight and such a test fails on
-  a redesign that broke nothing. Test what the component does: the text and roles it
-  renders, the handlers it fires, what the keyboard reaches, the accessible names and
-  states (`data-*`, `aria-*`) it exposes.
+  first, then cover its logic and API with tests and see them pass.
+- **No UI tests** — the web app has no component or page tests, so no test renders a
+  React component. Behavior is covered by integration tests of the API against the real
+  database, and the web keeps only tests of logic and hooks that render nothing
+  (formatting, sorting, the locale, query and mutation hooks). A change that only touches
+  the interface comes with no test, and styles are changed on sight.
 - **Specs first, through OpenSpec** — planning artifacts live in `openspec/`. Scaffold
   a change with `openspec new change "<name>"`, then write its `proposal.md`,
   `specs/<capability>/spec.md`, `design.md` and `tasks.md`, guided by

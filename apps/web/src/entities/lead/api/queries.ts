@@ -40,6 +40,25 @@ export function useCampaignCrmChange(boardKey: string) {
   });
 }
 
+export function useQColumnChange(boardKey: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (qColumn: string) => leadsApi.setQColumn(boardKey, qColumn),
+    onSettled: () => Promise.all([
+      qc.invalidateQueries({ queryKey: BOARDS_KEY }),
+      qc.invalidateQueries({ queryKey: ["crm", "project-crm-figures"] }),
+    ]),
+  });
+}
+
+export function useProjectCrmFigures({ from, to }: CountingPeriod, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: ["crm", "project-crm-figures", { from, to }],
+    queryFn: ({ signal }) => leadsApi.projectCrmFigures({ from, to }, signal),
+    enabled,
+  });
+}
+
 export function useLeads(boardKey: string | undefined) {
   return useQuery({
     queryKey: leadsKey(boardKey ?? ""),
@@ -86,7 +105,10 @@ export function useUpdateLeadColumn(boardKey: string) {
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: LeadColumnInput }) =>
       leadsApi.updateColumn(boardKey, id, body),
-    onSuccess: (columns) => qc.setQueryData<LeadColumn[]>(leadColumnsKey(boardKey), columns),
+    onSuccess: (columns) => {
+      qc.setQueryData<LeadColumn[]>(leadColumnsKey(boardKey), columns);
+      void qc.invalidateQueries({ queryKey: ["crm", "project-crm-figures"] });
+    },
   });
 }
 

@@ -5,7 +5,7 @@ import type { LeadNoteRecord } from '../domain/lead-note.js';
 import type { LeadHistoryEvent } from '../domain/lead-activity.js';
 import type { LeadFieldRecord, LeadFieldType, FieldOption, OptionColor } from '../domain/lead-field.js';
 import type { CompanyFields, CompanyRecord, PersonFields, PersonRecord, RelatedLead } from '../domain/crm-record.js';
-import type { ArrivalWindow, BoardStageCounts, LeadBoard, LeadColumnRecord, LeadFields, LeadRecord, LeadStage, ProjectStageCounts, StageNames } from '../domain/lead.js';
+import type { ArrivalWindow, BoardStageCounts, LeadBoard, LeadColumnRecord, LeadFields, LeadRecord, LeadStage, ProjectCrmFigures, ProjectStageCounts, StageNames } from '../domain/lead.js';
 export interface LeadRepository {
   boards(actor: ActorContext): Promise<LeadBoard[]>;
   reaches(actor: ActorContext, board: string): Promise<boolean>;
@@ -24,12 +24,14 @@ export interface LeadRepository {
   campaignNames(ids: readonly string[]): Promise<Map<string, string>>;
   columns(actor: ActorContext, board: string, context?: TransactionContext): Promise<LeadColumnRecord[]>;
   createColumn(context: TransactionContext, input: {id: string; orgId: string; projectId: string; name: string; afterStage: LeadStage | null; position: number; color: OptionColor}): Promise<LeadColumnRecord>;
-  updateColumn(context: TransactionContext, id: string, input: {name?: string; afterStage?: LeadStage | null; position?: number; color?: OptionColor}): Promise<LeadColumnRecord>;
+  updateColumn(context: TransactionContext, id: string, input: {name?: string; afterStage?: LeadStage | null; position?: number; color?: OptionColor; success?: boolean}): Promise<LeadColumnRecord>;
   deleteColumn(context: TransactionContext, id: string): Promise<void>;
   stageNaming(board: string, context?: TransactionContext): Promise<{clientId: string; names: StageNames}>;
   nameStage(context: TransactionContext, board: string, stage: LeadStage, name: string | null): Promise<void>;
   setCampaignCrm(context: TransactionContext, board: string, enabled: boolean): Promise<{clientId: string; campaignCrm: boolean}>;
   projectStageCounts(actor: ActorContext, window: ArrivalWindow): Promise<ProjectStageCounts[]>;
+  projectCrmFigures(actor: ActorContext, window: ArrivalWindow): Promise<ProjectCrmFigures[]>;
+  setQColumn(context: TransactionContext, board: string, column: string): Promise<{clientId: string; qColumn: string}>;
   boardStageCounts(actor: ActorContext, board: string, window: ArrivalWindow): Promise<BoardStageCounts>;
 }
 export interface LeadFieldRepository {

@@ -1,6 +1,9 @@
 import type { KpiAccount } from "#modules/campaigns/index.js";
 
-export const SUMMARY_TILES = ["SPEND", "IMPRESSIONS", "CLICKS", "CONVERSIONS", "RESULTS", "CPC", "KPI"] as const;
+export const SUMMARY_TILES = [
+  "SPEND", "IMPRESSIONS", "CLICKS", "CONVERSIONS", "RESULTS", "CPC", "KPI", "REACH", "FREQUENCY", "CPM", "CTR", "CPL", "CR",
+  "Q_LEADS", "Q_RESULTS", "CPQL", "CLIENTS", "CAC", "SALES", "ROAS",
+] as const;
 export type SummaryTile = (typeof SUMMARY_TILES)[number];
 
 export const MAX_SUMMARY_TILES = 5;

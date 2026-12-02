@@ -13,10 +13,12 @@ import {
   DialogTitle,
   ProviderLogo,
   Select,
+  SourceChip,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  type SourceHealthView,
 } from "@/shared/ui/index.js";
 import { tariffRefusal } from "@/entities/tariff/index.js";
 
@@ -26,6 +28,7 @@ export interface GoogleConnection {
   status: "QUEUED" | "RUNNING" | "SUCCESS" | "ERROR" | "AUTH_REQUIRED";
   lastSuccessAt: string | null;
   lastError: string | null;
+  health: SourceHealthView;
 }
 
 interface GoogleAccount {
@@ -107,45 +110,27 @@ export function GoogleConnectionCard({
   };
 
   return (
-    <section
-      className="flex w-min flex-col justify-between gap-2 rounded-lg border border-border glass-card p-3"
-      aria-label={t("google.title")}
-    >
-      <div className="grid gap-1">
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
-          <ProviderLogo provider="GOOGLE" className="size-3 shrink-0" />
-          {t("google.title")}
-        </h2>
-        {connection.lastSuccessAt && (
-          <p className="text-xs text-muted-foreground">
-            {t("meta.lastSuccess")} {formatDateTime(connection.lastSuccessAt)}
-          </p>
-        )}
-        {connection.lastError && (
-          <p role="alert" className="text-xs text-destructive">{failureText(connection.lastError)}</p>
-        )}
-        {failure && <p role="alert" className="text-xs text-destructive">{failure}</p>}
-      </div>
-      <div className="flex gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={pending || busy}
-          aria-busy={pending || busy}
-          onClick={() => void refresh()}
-        >
-          <RefreshCwIcon className={pending || busy ? "animate-spin" : undefined} />
-          {t("meta.refresh")}
-        </Button>
-        <Button variant="outline" size="sm" disabled={pending} onClick={() => setSettings(true)}>
-          <CheckIcon className="text-emerald-500" />
-          {t("google.api")}
-        </Button>
-      </div>
+    <>
+      <SourceChip
+        provider="GOOGLE"
+        name={t("google.title")}
+        health={connection.health}
+        lastSuccessAt={connection.lastSuccessAt}
+        updating={pending || busy}
+        message={failure}
+        onRefresh={() => void refresh()}
+        refreshDisabled={pending}
+        apiLabel={t("google.api")}
+        onApi={() => setSettings(true)}
+        onReconnect={() => {
+          setFailure(null);
+          startGoogleSignIn(projectId, connection.id).catch((error: unknown) => setFailure(googleFailureOf(error)));
+        }}
+      />
       {settings && (
         <GoogleSettingsDialog projectId={projectId} connection={connection} onClose={() => setSettings(false)} />
       )}
-    </section>
+    </>
   );
 }
 

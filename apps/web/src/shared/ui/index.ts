@@ -67,7 +67,6 @@ export { SourceChip } from "./SourceChip/SourceChip.js";
 export type { SourceChipProps, SourceHealthView, SourceHealthState, SourceHealthReason } from "./SourceChip/SourceChip.js";
 export { AddTile } from "./AddTile/AddTile.js";
 export type { AddTileProps } from "./AddTile/AddTile.js";
-export * from "./DateRangeFields/DateRangeFields.js";
 export { default as CodeSlots } from "./CodeSlots/CodeSlots.js";
 export type { CodeSlotsProps, CodeSlotsStatus } from "./CodeSlots/CodeSlots.js";
 export { OneTimeCode } from "./CodeSlots/OneTimeCode.js";

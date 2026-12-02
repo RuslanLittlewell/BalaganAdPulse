@@ -914,7 +914,7 @@ export const en = {
   "project.delete.body": "The project and all its sheets will be permanently deleted.",
   "project.notFound.title": "Project not found",
   "project.metrics": "Metrics",
-  "preview.enter": "Preview",
+  "preview.enter": "Preview mode",
   "preview.leave": "Exit preview",
   "preview.project": "Project",
   "share.unavailable.title": "Link unavailable",

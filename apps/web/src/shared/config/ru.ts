@@ -1009,7 +1009,7 @@ export const ru = {
   "project.delete.body": "Проект и все его листы будут удалены безвозвратно.",
   "project.notFound.title": "Проект не найден",
   "project.metrics": "Метрики",
-  "preview.enter": "Превью",
+  "preview.enter": "Режим просмотра",
   "preview.leave": "Выйти из превью",
   "preview.project": "Проект",
   "share.unavailable.title": "Ссылка недоступна",

@@ -62,6 +62,7 @@ export function ProjectItem({
 
   return (
     <ListItem
+      bordered={false}
       selected={selected}
       leading={<ProjectAvatar project={project} size="sm" />}
       marker={MARKER[tone]}

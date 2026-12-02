@@ -12,6 +12,7 @@ export interface ListItemProps {
   editLabel?: string;
   marker?: string;
   markerLabel?: string;
+  bordered?: boolean;
   children: ReactNode;
 }
 
@@ -23,11 +24,12 @@ export function ListItem({
   editLabel,
   marker,
   markerLabel,
+  bordered = true,
   children,
 }: ListItemProps) {
   return (
     <div
-      className="group flex min-w-0 mb-1 items-center rounded-md border pr-2 transition-colors hover:bg-accent/60 data-[selected=true]:bg-accent relative"
+      className={`group flex min-w-0 mb-1 items-center rounded-md border pr-2 transition-colors hover:bg-accent/60 data-[selected=true]:bg-accent relative ${bordered ? "" : "border-transparent"}`}
       data-selected={selected}
     >
       <span className="absolute w-1 h-[75%] rounded-2xl right-1 top-1/2 -translate-y-1/2 block" style={{background: marker}}></span>

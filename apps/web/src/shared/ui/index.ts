@@ -72,3 +72,5 @@ export type { CodeSlotsProps, CodeSlotsStatus } from "./CodeSlots/CodeSlots.js";
 export { OneTimeCode } from "./CodeSlots/OneTimeCode.js";
 export type { OneTimeCodeProps } from "./CodeSlots/OneTimeCode.js";
 export { Calendar } from "./ui/calendar.js";
+export { UnderlineTabs } from "./UnderlineTabs/UnderlineTabs.js";
+export type { UnderlineTabItem, UnderlineTabsProps } from "./UnderlineTabs/UnderlineTabs.js";

@@ -72,3 +72,4 @@ export { default as CodeSlots } from "./CodeSlots/CodeSlots.js";
 export type { CodeSlotsProps, CodeSlotsStatus } from "./CodeSlots/CodeSlots.js";
 export { OneTimeCode } from "./CodeSlots/OneTimeCode.js";
 export type { OneTimeCodeProps } from "./CodeSlots/OneTimeCode.js";
+export { Calendar } from "./ui/calendar.js";

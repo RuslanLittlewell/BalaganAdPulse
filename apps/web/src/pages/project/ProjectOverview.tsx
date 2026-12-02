@@ -196,7 +196,7 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
             <h2 className="text-sm font-semibold text-foreground">
               {t("project.metrics")}
             </h2>
-            <PeriodControl />
+            <PeriodControl timezone={(integrations.data?.find((connection) => connection.provider === "META") ?? integrations.data?.[0])?.timezone} />
           </div>
 
           {chosenSite ? (

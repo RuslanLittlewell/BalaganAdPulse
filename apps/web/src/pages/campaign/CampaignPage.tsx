@@ -26,10 +26,10 @@ import {
   type Project,
 } from "@/entities/project/index.js";
 import { tilesOf, useSummaryTiles, type SummaryAccount, type SummaryTile } from "@/entities/summary-tiles/index.js";
-import { PeriodControl, usePeriod } from "@/features/period/index.js";
+import { PeriodControl, compareRange, usePeriod } from "@/features/period/index.js";
 import { useCan } from "@/features/permissions/index.js";
 import { useModuleEnabled } from "@/features/auth/index.js";
-import { useBoardStageCounts, type StageCounts } from "@/entities/lead/index.js";
+import { crmTotalsOf, useBoardStageCounts, useProjectCrmFigures, type StageCounts } from "@/entities/lead/index.js";
 import { usePreviewMode } from "@/features/preview-mode/index.js";
 import { PerformanceSummary } from "@/widgets/agency-overview/index.js";
 import { DailyChart } from "@/widgets/campaign-overview/index.js";
@@ -76,10 +76,14 @@ export function CampaignPage({ project }: { project?: Project } = {}) {
   const { previewing: inPreview } = usePreviewMode();
   const editsKpi = useCan("update", "kpi");
   const campaign = useCampaign(campaignId, range);
+  const compared = compareRange(range);
+  const previousCampaign = useCampaign(campaignId, compared ?? range);
   const days = useCampaignDaily(campaignId, range);
   const adSets = useAdSets(campaignId, range);
   const countsLeads = useModuleEnabled("CRM");
   const stageCounts = useBoardStageCounts(projectId ?? undefined, range, { enabled: countsLeads });
+  const crmFigures = useProjectCrmFigures(range, { enabled: countsLeads });
+  const previousCrmFigures = useProjectCrmFigures(compared ?? range, { enabled: countsLeads });
   const projects = useProjects(undefined, { enabled: project === undefined });
   const projectTiles = useSummaryTiles(
     projectId ? { kind: "project", id: projectId } : undefined,
@@ -178,6 +182,10 @@ export function CampaignPage({ project }: { project?: Project } = {}) {
         tiles={projectTiles.data ? withKpi(tilesOf(projectTiles.data, accountOf(campaign.data))) : []}
         range={range}
         performance={campaign.data?.performance}
+        previous={compared ? previousCampaign.data?.performance : undefined}
+        crmEnabled={countsLeads}
+        crm={crmTotalsOf(crmFigures.data, { projectId, campaignId })}
+        previousCrm={compared ? crmTotalsOf(previousCrmFigures.data, { projectId, campaignId }) : undefined}
         currency={currency}
         kpi={campaignId ? { scope: { kind: "campaign", id: campaignId }, canEdit: editsKpi && !inPreview } : undefined}
       />

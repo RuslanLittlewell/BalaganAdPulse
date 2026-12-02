@@ -61,13 +61,26 @@ export function createLeadRouter(leads: LeadUseCases, files: LeadFileUseCases, f
     ),
   );
   router.get(
+    "/project-crm-figures",
+    handle(async (req, res) =>
+      res.json(await leads.projectCrmFigures(actor(req), stageCountsQuerySchema.parse(req.query))),
+    ),
+  );
+  router.get(
     "/boards",
     handle(async (req, res) => res.json(await leads.boards(actor(req)))),
   );
   router.patch(
     "/boards/:boardKey",
     handle(async (req, res) =>
-      res.json(await leads.setCampaignCrm(actor(req), req.params.boardKey, updateBoardSchema.parse(req.body).campaignCrm)),
+      {
+        const input = updateBoardSchema.parse(req.body);
+        const board = req.params.boardKey;
+        let result;
+        if (input.campaignCrm !== undefined) result = await leads.setCampaignCrm(actor(req), board, input.campaignCrm);
+        if (input.qColumn !== undefined) result = await leads.setQColumn(actor(req), board, input.qColumn);
+        return res.json(result);
+      },
     ),
   );
   router.get(

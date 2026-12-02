@@ -1,5 +1,6 @@
-import { PeriodControl, usePeriod } from "@/features/period/index.js";
+import { PeriodControl, compareRange, usePeriod } from "@/features/period/index.js";
 import { useAgencySummary } from "@/entities/campaign/index.js";
+import { crmTotalsOf, useProjectCrmFigures } from "@/entities/lead/index.js";
 import { useChooseSummaryTiles, useSummaryTiles } from "@/entities/summary-tiles/index.js";
 import {
   ChannelPanel, KpiOverview, PerformanceSummary, ProjectPerformanceTable,
@@ -7,13 +8,18 @@ import {
 import { t } from "@/shared/config/index.js";
 import { useAlerts } from "@/shared/ui/index.js";
 import { useCan } from "@/features/permissions/index.js";
-import { useAuth } from "@/features/auth/index.js";
+import { useAuth, useModuleEnabled } from "@/features/auth/index.js";
 
 const DASHBOARD = { kind: "dashboard" } as const;
 
 export function DashboardPage() {
   const { range } = usePeriod();
   const agency = useAgencySummary(range);
+  const compared = compareRange(range);
+  const previousAgency = useAgencySummary(compared ?? range);
+  const crmEnabled = useModuleEnabled("CRM");
+  const crmFigures = useProjectCrmFigures(range, { enabled: crmEnabled });
+  const previousCrmFigures = useProjectCrmFigures(compared ?? range, { enabled: crmEnabled });
   const managesAgencyKpi = useCan("update", "organization");
   const tiles = useSummaryTiles(DASHBOARD);
   const chooseTiles = useChooseSummaryTiles(DASHBOARD);
@@ -34,6 +40,10 @@ export function DashboardPage() {
           : undefined}
         range={range}
         currencyPerformances={agency.data}
+        previousCurrencyPerformances={compared ? previousAgency.data : undefined}
+        crmEnabled={crmEnabled}
+        crm={crmTotalsOf(crmFigures.data)}
+        previousCrm={compared ? crmTotalsOf(previousCrmFigures.data) : undefined}
         currency={null}
         kpi={managesAgencyKpi ? { scope: { kind: "organization" }, canEdit: true } : undefined}
       />

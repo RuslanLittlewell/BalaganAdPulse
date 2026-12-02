@@ -158,6 +158,17 @@ export function createLeadUseCases(d: {leads:LeadRepository; fields:Pick<LeadFie
       });
       return withCapabilities(actor,(await d.leads.boards(actor)).find(entry=>entry.key===board)!);
     },
+    async setQColumn(actor:ActorContext,board:string,column:string) {
+      await boardMutation(actor,board,'update',async context=>{
+        const columns=await d.leads.columns(actor,board,context);
+        const allowed=boardColumns(columns).map(entry=>entry.id).filter(id=>id!==LEAD_STAGES[0]);
+        if (!allowed.includes(column)) throw new AppError('validation','Choose a column of the board after the first');
+        const before=await d.leads.setQColumn(context,board,column);
+        if (before.qColumn===column) return;
+        await d.audit.append(context,{action:'UPDATE',entityType:'project',entityId:board,clientId:before.clientId,projectId:board,summary:'Changed the column Q leads start from',changes:{qColumn:{before:before.qColumn,after:column}}},actor);
+      });
+      return withCapabilities(actor,(await d.leads.boards(actor)).find(entry=>entry.key===board)!);
+    },
     async list(actor:ActorContext,board:string) { await authorize(actor,board,'read'); return d.leads.list(actor,board); },
     async activity(actor:ActorContext,board:string,id:string) {
       await authorize(actor,board,'read');
@@ -236,6 +247,11 @@ export function createLeadUseCases(d: {leads:LeadRepository; fields:Pick<LeadFie
       if (!can(actor,'read','lead')) throw new AppError('forbidden','Action not permitted');
       return d.leads.projectStageCounts(actor,arrivalWindow(range.from,range.to));
     },
+    async projectCrmFigures(actor:ActorContext,range:{from:Date;to:Date}) {
+      if (range.from.getTime()>range.to.getTime()) throw new AppError('validation','The range must start on or before its end');
+      if (!can(actor,'read','lead')) throw new AppError('forbidden','Action not permitted');
+      return d.leads.projectCrmFigures(actor,arrivalWindow(range.from,range.to));
+    },
     async boardStageCounts(actor:ActorContext,board:string,range:{from:Date;to:Date}) {
       if (range.from.getTime()>range.to.getTime()) throw new AppError('validation','The range must start on or before its end');
       await authorize(actor,board,'read');
@@ -258,7 +274,7 @@ export function createLeadUseCases(d: {leads:LeadRepository; fields:Pick<LeadFie
         return customColumnOf(column);
       });
     },
-    updateColumn(actor:ActorContext,board:string,id:string,input:{name?:string;position?:number;color?:OptionColor}) {
+    updateColumn(actor:ActorContext,board:string,id:string,input:{name?:string;position?:number;color?:OptionColor;success?:boolean}) {
       return columnMutation(actor,board,'update',async context=>{
         const naming=await d.leads.stageNaming(board,context);
         if (isLeadStage(id)) return renameStage(context,actor,board,id,input,naming);
@@ -266,6 +282,10 @@ export function createLeadUseCases(d: {leads:LeadRepository; fields:Pick<LeadFie
         const before=customColumn(columns,id);
         if (input.name!==undefined) { assertNameFree(columns,naming.names,input.name,id); await d.leads.updateColumn(context,id,{name:input.name}); }
         if (input.color!==undefined) await d.leads.updateColumn(context,id,{color:input.color});
+        if (input.success!==undefined) {
+          if (input.success) for (const other of columns) if (other.id!==id&&other.success) await d.leads.updateColumn(context,other.id,{success:false});
+          await d.leads.updateColumn(context,id,{success:input.success});
+        }
         if (input.position!==undefined) {
           const full=boardColumns(columns);
           const moving=full.find(entry=>entry.id===id)!;

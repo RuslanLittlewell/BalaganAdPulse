@@ -5,6 +5,8 @@ import {
   OPTION_COLORS,
   OptionSwatch,
   useDeleteLeadColumn,
+  useLeadBoards,
+  useQColumnChange,
   useUpdateLeadColumn,
   type BoardCapabilities,
   type LeadColumn,
@@ -15,6 +17,7 @@ import {
   Button,
   ConfirmDialog,
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuRadioGroup,
@@ -37,6 +40,9 @@ export interface LeadColumnMenuProps {
 
 export function LeadColumnMenu({ boardKey, column, columns, leadCount, capabilities }: LeadColumnMenuProps) {
   const update = useUpdateLeadColumn(boardKey);
+  const changeQ = useQColumnChange(boardKey);
+  const board = useLeadBoards().data?.find((entry) => entry.key === boardKey);
+  const startsQ = (board?.qColumn ?? "QUALIFIED") === column.id;
   const remove = useDeleteLeadColumn(boardKey);
   const { raise } = useAlerts();
   const [renaming, setRenaming] = useState(false);
@@ -49,6 +55,18 @@ export function LeadColumnMenu({ boardKey, column, columns, leadCount, capabilit
     update.mutate(
       { id: column.id, body: { position: index + by } },
       { onError: () => raise(t("crm.columns.moveFailed")) },
+    );
+  }
+
+  function chooseQ() {
+    if (startsQ) return;
+    changeQ.mutate(column.id, { onError: () => raise(t("crm.columns.qFailed")) });
+  }
+
+  function markSuccess(success: boolean) {
+    update.mutate(
+      { id: column.id, body: { success } },
+      { onError: () => raise(t("crm.columns.successFailed")) },
     );
   }
 
@@ -94,8 +112,16 @@ export function LeadColumnMenu({ boardKey, column, columns, leadCount, capabilit
               {t("crm.columns.rename")}
             </DropdownMenuItem>
           ) : null}
+          {capabilities.update ? (
+            <DropdownMenuCheckboxItem checked={startsQ} onSelect={(event) => { event.preventDefault(); chooseQ(); }}>
+              {t("crm.columns.qFrom")}
+            </DropdownMenuCheckboxItem>
+          ) : null}
           {custom && capabilities.update ? (
             <>
+              <DropdownMenuCheckboxItem checked={column.success === true} onSelect={(event) => { event.preventDefault(); markSuccess(column.success !== true); }}>
+                {t("crm.columns.success")}
+              </DropdownMenuCheckboxItem>
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>{t("crm.columns.color")}</DropdownMenuSubTrigger>
                 <DropdownMenuSubContent>

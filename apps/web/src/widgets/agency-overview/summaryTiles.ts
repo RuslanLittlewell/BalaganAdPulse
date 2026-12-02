@@ -1,6 +1,6 @@
-import { MAX_SUMMARY_TILES, SUMMARY_TILES, type SummaryTile } from "@/entities/summary-tiles/index.js";
+import { CRM_TILES, MAX_SUMMARY_TILES, SUMMARY_SECTIONS, SUMMARY_TILES, type SummaryTile } from "@/entities/summary-tiles/index.js";
 
-export { MAX_SUMMARY_TILES, SUMMARY_TILES, type SummaryTile };
+export { CRM_TILES, MAX_SUMMARY_TILES, SUMMARY_SECTIONS, SUMMARY_TILES, type SummaryTile };
 
 export function chosenTiles(stored: readonly SummaryTile[], offered: readonly SummaryTile[]): SummaryTile[] {
   return stored.filter((tile) => offered.includes(tile));

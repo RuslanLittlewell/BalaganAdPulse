@@ -108,7 +108,7 @@ describe("a project's summary tiles", () => {
   it.each([
     ["six tiles", ["SPEND", "IMPRESSIONS", "CLICKS", "CONVERSIONS", "CPC", "KPI"]],
     ["a repeated tile", ["SPEND", "SPEND"]],
-    ["a tile outside the catalogue", ["REACH"]],
+    ["a tile outside the catalogue", ["REVENUE"]],
     ["no list at all", "SPEND"],
   ])("refuse %s -> 400", async (_, tiles) => {
     expect((await choose(projectTiles(), tiles)).status).toBe(400);

@@ -10,10 +10,10 @@ import {
   hasMixedResults, totalPerformance, useProjectCampaigns, useProjectSummary, EMPTY_PERFORMANCE,
 } from "@/entities/campaign/index.js";
 import { ACTIVE_TASK_COLUMNS, useTasks } from "@/entities/task/index.js";
-import { useBoardStageCounts } from "@/entities/lead/index.js";
+import { crmTotalsOf, useBoardStageCounts, useProjectCrmFigures } from "@/entities/lead/index.js";
 import { kpiInputOf, MANUAL_KPI, useProjectKpis, type KpiAccount } from "@/entities/kpi/index.js";
 import { tilesOf, useChooseSummaryTiles, useSummaryTiles } from "@/entities/summary-tiles/index.js";
-import { PeriodControl, usePeriod } from "@/features/period/index.js";
+import { PeriodControl, compareRange, usePeriod } from "@/features/period/index.js";
 import { campaignTone } from "./campaignTone.js";
 import { TaskDialogs, type OpenedTask } from "@/features/task-management/index.js";
 import { useCan } from "@/features/permissions/index.js";
@@ -52,10 +52,16 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
   const navigate = useNavigate();
   const location = useLocation();
   const { range } = usePeriod();
+  const compared = compareRange(range);
+  const previousRange = compared ?? range;
   const summary = useProjectSummary(projectId, range);
   const campaigns = useProjectCampaigns(projectId, range);
+  const previousSummary = useProjectSummary(projectId, previousRange);
+  const previousCampaigns = useProjectCampaigns(projectId, previousRange);
   const countsLeads = useModuleEnabled("CRM");
   const stageCounts = useBoardStageCounts(projectId ?? undefined, range, { enabled: countsLeads });
+  const crmFigures = useProjectCrmFigures(range, { enabled: countsLeads });
+  const previousCrmFigures = useProjectCrmFigures(previousRange, { enabled: countsLeads });
   const shared = useShareScope();
   const readsKpi = useCan("read", "kpi") || shared !== null;
   const projectKpis = useProjectKpis(readsKpi ? projectId : undefined);
@@ -173,6 +179,9 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
   const accountTotals = (account: KpiAccount) => totalPerformance(all
     .filter((campaign) => campaign.channel === account.channel && campaign.sourceAccountId === account.accountId)
     .map((campaign) => campaign.performance));
+  const previousAccountTotals = (account: KpiAccount) => totalPerformance((previousCampaigns.data ?? [])
+    .filter((campaign) => campaign.channel === account.channel && campaign.sourceAccountId === account.accountId)
+    .map((campaign) => campaign.performance));
   const onlyAccount = sourceKeys.length === 1 ? sources.get(sourceKeys[0]!)?.account ?? null : null;
 
   const sourceTabs = tabKeys.length > 0 ? (
@@ -214,6 +223,10 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
             }
             range={range}
             performance={chosenAccount ? campaigns.data && accountTotals(chosenAccount) : summary.data}
+            crmEnabled={countsLeads}
+            crm={crmTotalsOf(crmFigures.data, { projectId })}
+            previousCrm={compared ? crmTotalsOf(previousCrmFigures.data, { projectId }) : undefined}
+            previous={compared ? (chosenAccount ? previousCampaigns.data && previousAccountTotals(chosenAccount) : previousSummary.data) : undefined}
             currency={project.budgetCurrency}
             kpi={readsKpi ? {
               scope: { kind: "project", id: project.id },

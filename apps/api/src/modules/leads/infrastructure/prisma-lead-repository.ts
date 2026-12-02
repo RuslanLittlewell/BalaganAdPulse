@@ -1,8 +1,8 @@
-import type { Prisma, PrismaClient } from '@prisma/client';
+import { Prisma, type PrismaClient } from '@prisma/client';
 import type { ActorContext, TransactionContext } from '#shared/application/index.js';
 import type { PrismaUnitOfWork } from '#shared/infrastructure/prisma-unit-of-work.js';
 import type { LeadRepository } from '../application/ports.js';
-import { emptyStageCounts, foldBoardStageCounts, placementOf, stageNamesOf, type ArrivalWindow, type LeadAnswer, type LeadColumnRecord, type LeadRecord, type LeadStage, type ProjectStageCounts } from '../domain/lead.js';
+import { boardColumns, DEFAULT_Q_COLUMN, emptyStageCounts, foldBoardStageCounts, placementOf, stageNamesOf, type ArrivalWindow, type LeadAnswer, type LeadColumnRecord, type LeadRecord, type LeadStage, type ProjectCrmFigures, type ProjectStageCounts } from '../domain/lead.js';
 import { customValuesOf, isOptionColor } from '../domain/lead-field.js';
 import { visibleLeads } from '#shared/infrastructure/partner-reach.js';
 import { reachableProjects } from '#shared/infrastructure/project-reach.js';
@@ -42,10 +42,10 @@ export class PrismaLeadRepository implements LeadRepository {
   async boards(actor: ActorContext) {
     const projects = await this.prisma.project.findMany({
       where:reachableProjects(actor),
-      select:{id:true, name:true, clientId:true, campaignCrm:true, client:{select:{name:true}}},
+      select:{id:true, name:true, clientId:true, campaignCrm:true, qColumn:true, client:{select:{name:true}}},
       orderBy:[{client:{name:'asc'}}, {clientId:'asc'}, {position:'asc'}, {id:'asc'}],
     });
-    return projects.map(project => ({key:project.id, label:project.name, clientId:project.clientId, clientName:project.client.name, campaignCrm:project.campaignCrm}));
+    return projects.map(project => ({key:project.id, label:project.name, clientId:project.clientId, clientName:project.client.name, campaignCrm:project.campaignCrm, qColumn:project.qColumn ?? DEFAULT_Q_COLUMN}));
   }
   async reaches(actor: ActorContext, board: string) {
     return (await this.prisma.project.count({where:{AND:[{id:board}, reachableProjects(actor)]}})) > 0;
@@ -156,6 +156,58 @@ export class PrismaLeadRepository implements LeadRepository {
       projects.set(group.projectId, row);
     }
     return [...projects.values()].sort((a, b) => a.projectId.localeCompare(b.projectId));
+  }
+  async projectCrmFigures(actor: ActorContext, window: ArrivalWindow) {
+    const [projects, columns, groups] = await Promise.all([
+      this.prisma.project.findMany({where:reachableProjects(actor), select:{id:true, qColumn:true}}),
+      this.prisma.leadColumn.findMany({where:{project:reachableProjects(actor)}, include:columnInclude}),
+      this.prisma.lead.groupBy({
+        by:['projectId','campaignId','stage','columnId'],
+        where:{...visibleLeads(actor), AND:[arrivedIn(window)]},
+        _count:{_all:true},
+        _sum:{amount:true},
+      }),
+    ]);
+    const zero = () => new Prisma.Decimal(0);
+    const reached = new Map(projects.map(project => {
+      const custom = columns.filter(column => column.projectId === project.id).map(toColumnRecord);
+      const order = boardColumns(custom).map(column => column.id);
+      const from = order.indexOf(project.qColumn ?? DEFAULT_Q_COLUMN);
+      return [project.id, {q:new Set(order.slice(from === -1 ? order.indexOf(DEFAULT_Q_COLUMN) : from)), success:new Set(custom.filter(column => column.success).map(column => column.id))}] as const;
+    }));
+    type Sum = {qLeads:number; clients:number; sales:Prisma.Decimal};
+    const rows = new Map<string, Sum & {campaigns:Map<string, Sum>}>();
+    for (const [id, {success}] of reached) if (success.size > 0) rows.set(id, {qLeads:0, clients:0, sales:zero(), campaigns:new Map()});
+    for (const group of groups) {
+      const rule = reached.get(group.projectId);
+      if (!rule) continue;
+      const key = group.stage ?? group.columnId;
+      const isQ = key !== null && rule.q.has(key);
+      const isClient = group.columnId !== null && rule.success.has(group.columnId);
+      if (!isQ && !isClient) continue;
+      const count = group._count._all;
+      const sales = isClient ? group._sum.amount ?? zero() : zero();
+      const row = rows.get(group.projectId) ?? {qLeads:0, clients:0, sales:zero(), campaigns:new Map()};
+      rows.set(group.projectId, row);
+      const add = (target: Sum) => { if (isQ) target.qLeads += count; if (isClient) { target.clients += count; target.sales = target.sales.plus(sales); } };
+      add(row);
+      if (group.campaignId) {
+        const campaign = row.campaigns.get(group.campaignId) ?? {qLeads:0, clients:0, sales:zero()};
+        row.campaigns.set(group.campaignId, campaign);
+        add(campaign);
+      }
+    }
+    const shown = (figures: Sum) => ({qLeads:figures.qLeads, clients:figures.clients, sales:figures.sales.toFixed(4)});
+    return [...rows].map(([projectId, row]): ProjectCrmFigures => ({
+      projectId, ...shown(row), hasSuccessColumn:(reached.get(projectId)?.success.size ?? 0) > 0,
+      campaigns:[...row.campaigns].map(([campaignId, figures]) => ({campaignId, ...shown(figures)})),
+    })).sort((a, b) => a.projectId.localeCompare(b.projectId));
+  }
+  async setQColumn(context: TransactionContext, board: string, column: string) {
+    const projects = this.uow.clientFor<Prisma.TransactionClient>(context).project;
+    const before = await projects.findUniqueOrThrow({where:{id:board}, select:{clientId:true, qColumn:true}});
+    await projects.update({where:{id:board}, data:{qColumn:column}});
+    return {clientId:before.clientId, qColumn:before.qColumn ?? DEFAULT_Q_COLUMN};
   }
   async boardStageCounts(actor: ActorContext, board: string, window: ArrivalWindow) {
     const groups = await this.prisma.lead.groupBy({

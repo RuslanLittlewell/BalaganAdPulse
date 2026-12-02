@@ -39,6 +39,8 @@ export type {
   LeadColumnInput,
   CountingPeriod,
   ProjectStageCounts,
+  ProjectCrmFigures,
+  CrmFigures,
   StageCounts,
   LeadMetaSource,
   LeadWebSource,
@@ -79,12 +81,16 @@ export {
   useLeads,
   useRemoveLeadFile,
   useProjectStageCounts,
+  useProjectCrmFigures,
+  useQColumnChange,
   useUpdateLeadColumn,
   useMoveLead,
   useUpdateLead,
 } from "./api/queries.js";
 export { FIXED_LEAD_COLUMNS, FIXED_STAGE_COLORS, isRenamable, leadColumnLabel, RENAMABLE_STAGES } from "./lib/columns.js";
 export { arrivalDay, arrivalIso } from "./lib/arrival.js";
+export { crmTotalsOf } from "./lib/crmTotals.js";
+export type { CrmTotals } from "./lib/crmTotals.js";
 export { calendarDay, compactSum, readableNumber } from "./lib/format.js";
 export { ColumnPill, OPTION_CHIP_CLASS, OptionChip, OptionSwatch } from "./ui/OptionChip.js";
 export { LetterAvatar } from "./ui/LetterAvatar.js";

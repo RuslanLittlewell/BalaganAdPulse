@@ -17,6 +17,19 @@ export interface LeadColumn {
   renamed?: boolean;
   position: number;
   color: OptionColor;
+  success?: boolean;
+}
+
+export interface CrmFigures {
+  qLeads: number;
+  clients: number;
+  sales: string;
+}
+
+export interface ProjectCrmFigures extends CrmFigures {
+  projectId: string;
+  hasSuccessColumn: boolean;
+  campaigns: ({ campaignId: string } & CrmFigures)[];
 }
 
 export type StageCounts = Record<LeadStage, number>;
@@ -38,6 +51,7 @@ export interface LeadColumnInput {
   name?: string;
   position?: number;
   color?: OptionColor;
+  success?: boolean;
 }
 
 export const LEAD_FIELD_TYPES = ["TEXT", "NUMBER", "DATE", "SELECT", "MULTI_SELECT", "CHECKBOX", "LINK"] as const;
@@ -100,6 +114,7 @@ export interface LeadBoard {
   clientId: string;
   clientName: string;
   campaignCrm?: boolean;
+  qColumn?: string;
   capabilities: BoardCapabilities;
 }
 
@@ -263,6 +278,9 @@ const board = (boardKey: string) => `/crm/boards/${encodeURIComponent(boardKey)}
 export const leadsApi = {
   boards: (signal?: AbortSignal) => http.get<LeadBoard[]>("/crm/boards", { signal }),
   setCampaignCrm: (boardKey: string, campaignCrm: boolean) => http.patch<LeadBoard>(board(boardKey), { campaignCrm }),
+  setQColumn: (boardKey: string, qColumn: string) => http.patch<LeadBoard>(board(boardKey), { qColumn }),
+  projectCrmFigures: ({ from, to }: CountingPeriod, signal?: AbortSignal) =>
+    http.get<ProjectCrmFigures[]>(`/crm/project-crm-figures?from=${from}&to=${to}`, { signal }),
   list: (boardKey: string, signal?: AbortSignal) => http.get<Lead[]>(`${board(boardKey)}/leads`, { signal }),
   read: (boardKey: string, id: string, signal?: AbortSignal) => http.get<Lead>(`${board(boardKey)}/leads/${id}`, { signal }),
   create: (boardKey: string, body: LeadInput) => http.post<Lead>(`${board(boardKey)}/leads`, body),

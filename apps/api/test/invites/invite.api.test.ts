@@ -4,6 +4,7 @@ import { createApp } from "../../src/composition/app.js";
 import { prisma } from "../../src/shared/infrastructure/prisma.js";
 import { resetDb, seedProject } from "../helpers/db.js";
 import { createInvite, signInAs, signInAsOutsider } from "../helpers/auth.js";
+import { registerAccount } from "../helpers/registration.js";
 
 const app = createApp();
 const MISSING = "00000000-0000-0000-0000-000000000000";
@@ -198,7 +199,7 @@ describe("DELETE /api/invites/:id", () => {
     const stored = await prisma.invite.findUniqueOrThrow({ where: { id: invite.id } });
     expect(stored.revokedAt).toBeInstanceOf(Date);
 
-    const registration = await request(app).post("/api/auth/register").send({
+    const registration = await registerAccount(app, {
       name: "Nope", email: "nope@acme.com", password: "hunter2hunter2", inviteCode: "to-revoke",
     });
     expect(registration.status).toBe(403);

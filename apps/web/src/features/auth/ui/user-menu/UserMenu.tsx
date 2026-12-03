@@ -1,5 +1,6 @@
 import { ChevronDown, LogOut, Settings } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { tariffName } from "@/entities/tariff/index.js";
 import { t } from "@/shared/config/index.js";
 import { Loader } from "@/shared/ui/index.js";
 import { hasSession } from "@/shared/lib/index.js";
@@ -13,7 +14,7 @@ export interface UserMenuProps {
 }
 
 export function UserMenu({ onSettings, avatarVersion, canEditProfile = true }: UserMenuProps) {
-  const { user, logout } = useAuth();
+  const { user, logout, role, tariff } = useAuth();
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -49,7 +50,14 @@ export function UserMenu({ onSettings, avatarVersion, canEditProfile = true }: U
       >
         <UserAvatar userId={user.id} name={user.name} version={avatarVersion} />
         <span className={"hidden min-w-0 text-left md:grid"}>
-          <span className={"truncate font-semibold"}>{user.name}</span>
+          <span className={"flex min-w-0 items-center gap-2"}>
+            <span className={"truncate font-semibold"}>{user.name}</span>
+            {role === "ADMIN" && tariff ? (
+              <span data-testid="tariff-badge" className={"shrink-0 rounded-md bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary"}>
+                {tariffName(tariff.tariff)}
+              </span>
+            ) : null}
+          </span>
           <span className={"text-xs text-muted-foreground"}>{user.email ?? user.login}</span>
         </span>
         <ChevronDown className={"hidden size-3 text-muted-foreground md:block"} aria-hidden="true" />

@@ -2,7 +2,7 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import { AppError } from "#shared/domain/index.js";
 import type { TransactionContext } from "#shared/application/index.js";
 import type { PrismaUnitOfWork } from "#shared/infrastructure/prisma-unit-of-work.js";
-import type { PasswordResetRepository, RefreshSessionRepository, UserRepository } from "../application/ports.js";
+import type { PasswordResetRepository, PendingRegistration, PendingRegistrationRepository, RefreshSessionRepository, UserRepository } from "../application/ports.js";
 import type { Language } from "../domain/identity-user.js";
 
 export class PrismaUserRepository implements UserRepository {
@@ -88,6 +88,35 @@ export class PrismaPasswordResetRepository implements PasswordResetRepository {
 
   async consume(context: TransactionContext, tokenHash: string): Promise<boolean> {
     const { count } = await this.unitOfWork.clientFor<Prisma.TransactionClient>(context).passwordReset.deleteMany({ where: { tokenHash } });
+    return count > 0;
+  }
+}
+
+export class PrismaPendingRegistrationRepository implements PendingRegistrationRepository {
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly unitOfWork: PrismaUnitOfWork<Prisma.TransactionClient>,
+  ) {}
+
+  replace(context: TransactionContext, value: PendingRegistration): Promise<void> {
+    const { email, id: _id, payload, ...link } = value;
+    const json = payload as Prisma.InputJsonValue;
+    return this.unitOfWork.clientFor<Prisma.TransactionClient>(context).pendingRegistration
+      .upsert({
+        where: { email },
+        create: { ...value, payload: json },
+        update: { ...link, payload: json, createdAt: new Date() },
+      })
+      .then(() => undefined);
+  }
+
+  find(tokenHash: string): Promise<PendingRegistration | null> {
+    return this.prisma.pendingRegistration.findUnique({ where: { tokenHash } });
+  }
+
+  async consume(context: TransactionContext, tokenHash: string): Promise<boolean> {
+    const { count } = await this.unitOfWork.clientFor<Prisma.TransactionClient>(context).pendingRegistration
+      .deleteMany({ where: { tokenHash } });
     return count > 0;
   }
 }

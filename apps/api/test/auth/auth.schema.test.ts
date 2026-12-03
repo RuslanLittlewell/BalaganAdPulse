@@ -3,7 +3,7 @@ import { registerSchema, loginSchema } from "../../src/modules/identity/presenta
 
 describe("registerSchema", () => {
   const valid = {
-    name: "Buyer", email: "Buyer@Acme.com", password: "hunter2hunter2", inviteCode: "c",
+    name: "Buyer", email: "Buyer@Acme.com", password: "hunter2hunter2", inviteCode: "c", telegram: "buyer",
   };
 
   it("lowercases and trims the email", () => {
@@ -21,6 +21,20 @@ describe("registerSchema", () => {
 
   it("rejects an address without a dotted domain", () => {
     expect(() => registerSchema.parse({ ...valid, email: "buyer@acme" })).toThrow();
+  });
+
+  it("requires a telegram handle and drops a leading @", () => {
+    expect(registerSchema.parse({ ...valid, telegram: " @buyer " }).telegram).toBe("buyer");
+    const { telegram: _omitted, ...without } = valid;
+    expect(() => registerSchema.parse(without)).toThrow();
+    expect(() => registerSchema.parse({ ...valid, telegram: "  " })).toThrow();
+    expect(() => registerSchema.parse({ ...valid, telegram: "@" })).toThrow();
+  });
+
+  it("requires a telegram handle on the client contact", () => {
+    const project = { name: "P" };
+    expect(() => registerSchema.parse({ ...valid, project, client: { name: "C" } })).toThrow();
+    expect(registerSchema.parse({ ...valid, project, client: { name: "C", telegram: "@c" } }).client?.telegram).toBe("c");
   });
 
   it("rejects a missing invite code", () => {

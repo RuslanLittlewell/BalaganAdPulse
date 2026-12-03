@@ -13,7 +13,7 @@ import type { Kernel } from "./kernel.js";
 interface TrialSeams {
   readonly openAccount: (
     context: TransactionContext,
-    input: { name: string; email: string; passwordHash: string },
+    input: { name: string; telegram?: string | null; email: string; passwordHash: string },
   ) => Promise<{ userId: string; tokens: { accessToken: string; refreshToken: string } }>;
   readonly openTrialOrganization: (context: TransactionContext, name: string) => Promise<string>;
 }
@@ -27,9 +27,9 @@ export function wireTrialSignups({ unitOfWork, clock, ids, mail }: Kernel, seams
     passwords: { hash: (plain) => new PasswordAdapter().hash(plain) },
     links: new TrialLinkMailer(mail, config.appUrl),
     provisioning: {
-      provision: async (context, { organizationName, name, email, passwordHash }) => {
+      provision: async (context, { organizationName, name, telegram, email, passwordHash }) => {
         const orgId = await seams.openTrialOrganization(context, organizationName);
-        const { userId, tokens } = await seams.openAccount(context, { name, email, passwordHash });
+        const { userId, tokens } = await seams.openAccount(context, { name, telegram, email, passwordHash });
         await enrolment.enrol(context, { userId, orgId, role: "ADMIN" });
         return tokens;
       },

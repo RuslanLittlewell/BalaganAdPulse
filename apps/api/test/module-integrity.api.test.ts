@@ -4,6 +4,7 @@ import { prisma } from "../src/shared/infrastructure/prisma.js";
 import { resetDb, seedProject } from "./helpers/db.js";
 import { createInvite, grantAccess, signInAs } from "./helpers/auth.js";
 import { resetIdentityRateLimits } from "../src/modules/identity/presentation/http/identity-http.js";
+import { registerAccount } from "./helpers/registration.js";
 
 const app = createApp();
 beforeEach(async () => { await resetDb(); resetIdentityRateLimits(); });
@@ -86,7 +87,7 @@ it("hides a moved task notification when its historical project becomes inaccess
 
 it("revokes old refresh sessions on password change while the current replacement can renew", async () => {
   await createInvite("integrity-invite");
-  const registered = await request(app).post("/api/auth/register").send({
+  const registered = await registerAccount(app, {
     name: "Audit", email: "audit@example.com", password: "oldpassword123", inviteCode: "integrity-invite",
   }).expect(201);
   const updated = await request(app).patch("/api/user/profile")

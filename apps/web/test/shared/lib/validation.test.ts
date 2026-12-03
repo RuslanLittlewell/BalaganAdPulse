@@ -1,4 +1,4 @@
-import { isEmail, isPartialDecimal } from "@/shared/lib/validation.js";
+import { hasTelegramHandle, isEmail, isPartialDecimal } from "@/shared/lib/validation.js";
 
 describe("isEmail", () => {
   it("accepts an address with a dotted domain", () => {
@@ -30,5 +30,19 @@ describe("isPartialDecimal", () => {
     expect(isPartialDecimal("-1")).toBe(false);
     expect(isPartialDecimal("1e3")).toBe(false);
     expect(isPartialDecimal("1 000")).toBe(false);
+  });
+});
+
+describe("hasTelegramHandle", () => {
+  it("accepts a handle with or without a leading @", () => {
+    expect(hasTelegramHandle("buyer")).toBe(true);
+    expect(hasTelegramHandle(" @buyer ")).toBe(true);
+  });
+
+  it("rejects an empty value and a bare @", () => {
+    expect(hasTelegramHandle("")).toBe(false);
+    expect(hasTelegramHandle("   ")).toBe(false);
+    expect(hasTelegramHandle("@")).toBe(false);
+    expect(hasTelegramHandle("@@")).toBe(false);
   });
 });

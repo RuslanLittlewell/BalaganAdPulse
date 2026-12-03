@@ -123,7 +123,7 @@ export function createContainer(): ApiContainer {
     completeSecondFactor: (userId, verify) => issuer!.completeSecondFactor(userId, verify),
     endSessions: (userId) => issuer!.endSessions(userId),
   });
-  const identity = wireIdentity(kernel, { redeem: invites.redeem, signedOut: people.leave, secondFactor: twoFactor.gate });
+  const identity = wireIdentity(kernel, { redeem: invites.redeem, check: invites.check, signedOut: people.leave, secondFactor: twoFactor.gate });
   issuer = identity.sessions;
   const leads = wireLeads(kernel, people, catalog);
   const advertising = wireCampaignsAndIntegrations(kernel, {

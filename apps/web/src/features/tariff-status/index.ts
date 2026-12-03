@@ -1,4 +1,3 @@
 export { TrialBanner } from "./ui/TrialBanner.js";
-export { TariffDialog } from "./ui/TariffDialog.js";
-export type { TariffDialogProps } from "./ui/TariffDialog.js";
+export { TariffPanel } from "./ui/TariffPanel.js";
 export { TrialEndedToast } from "./ui/TrialEndedToast.js";

@@ -4,6 +4,7 @@ import { createApp } from "../../src/composition/app.js";
 import { prisma } from "../../src/shared/infrastructure/prisma.js";
 import { resetDb, seedProject } from "../helpers/db.js";
 import { currentOrg, signInAs } from "../helpers/auth.js";
+import { registerAccount } from "../helpers/registration.js";
 
 const app = createApp();
 
@@ -51,7 +52,7 @@ describe("an employee invitation end to end", () => {
       registrationType: "EMPLOYEE", role: "MANAGER", projectIds: [projectId],
     });
 
-    const registered = await request(app).post("/api/auth/register").send({
+    const registered = await registerAccount(app, {
       name: "Newcomer", email: "newcomer@acme.com", password: "hunter2hunter2",
       inviteCode: created.body.code,
     });
@@ -75,7 +76,7 @@ describe("an admin invitation end to end", () => {
     expect(created.status).toBe(201);
     expect(created.body).toMatchObject({ role: "ADMIN", projectIds: [] });
 
-    const registered = await request(app).post("/api/auth/register").send({
+    const registered = await registerAccount(app, {
       name: "Chief", email: "chief@acme.com", password: "hunter2hunter2",
       inviteCode: created.body.code,
     });
@@ -121,7 +122,7 @@ describe("a client invitation end to end", () => {
     const created = await request(app).post("/api/invites").set(admin)
       .send({ registrationType: "CLIENT" });
 
-    const registered = await request(app).post("/api/auth/register").send({
+    const registered = await registerAccount(app, {
       name: "Customer", email: "customer@acme.com", password: "hunter2hunter2",
       inviteCode: created.body.code,
     });
@@ -159,7 +160,7 @@ describe("registering as a client", () => {
     const invite = await request(app).post("/api/invites").set(admin)
       .send({ registrationType: "CLIENT" });
 
-    const registered = await request(app).post("/api/auth/register").send({
+    const registered = await registerAccount(app, {
       name: "Иван", email: "ivan@clinic.by", password: "hunter2hunter2",
       inviteCode: invite.body.code, ...details,
     });
@@ -174,7 +175,7 @@ describe("registering as a client", () => {
   it("makes the new member the client's principal, reaching the whole client even after its first project goes", async () => {
     const invite = await request(app).post("/api/invites").set(admin)
       .send({ registrationType: "CLIENT" });
-    const registered = await request(app).post("/api/auth/register").send({
+    const registered = await registerAccount(app, {
       name: "Иван", email: "ivan@clinic.by", password: "hunter2hunter2",
       inviteCode: invite.body.code, ...details,
     });
@@ -198,7 +199,7 @@ describe("registering as a client", () => {
   it("spends the invitation", async () => {
     const invite = await request(app).post("/api/invites").set(admin)
       .send({ registrationType: "CLIENT" });
-    await request(app).post("/api/auth/register").send({
+    await registerAccount(app, {
       name: "Иван", email: "ivan@clinic.by", password: "hunter2hunter2",
       inviteCode: invite.body.code, ...details,
     });
@@ -211,7 +212,7 @@ describe("registering as a client", () => {
     const invite = await request(app).post("/api/invites").set(admin)
       .send({ registrationType: "CLIENT" });
 
-    const registered = await request(app).post("/api/auth/register").send({
+    const registered = await registerAccount(app, {
       name: "Иван", email: "ivan@clinic.by", password: "hunter2hunter2",
       inviteCode: invite.body.code, client: details.client,
     });
@@ -226,7 +227,7 @@ describe("registering as a client", () => {
   it("shows the admin the project the client made", async () => {
     const invite = await request(app).post("/api/invites").set(admin)
       .send({ registrationType: "CLIENT" });
-    await request(app).post("/api/auth/register").send({
+    await registerAccount(app, {
       name: "Иван", email: "ivan@clinic.by", password: "hunter2hunter2",
       inviteCode: invite.body.code, ...details,
     });
@@ -239,7 +240,7 @@ describe("registering as a client", () => {
   it("shows the admin a task the client raised on it", async () => {
     const invite = await request(app).post("/api/invites").set(admin)
       .send({ registrationType: "CLIENT" });
-    const registered = await request(app).post("/api/auth/register").send({
+    const registered = await registerAccount(app, {
       name: "Иван", email: "ivan@clinic.by", password: "hunter2hunter2",
       inviteCode: invite.body.code, ...details,
     });

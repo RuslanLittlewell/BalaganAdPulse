@@ -5,6 +5,7 @@ import { createContainer } from "../../src/composition/create-container.js";
 import { prisma } from "../../src/shared/infrastructure/prisma.js";
 import { resetDb } from "../helpers/db.js";
 import { createInvite, signInAs } from "../helpers/auth.js";
+import { registerAccount } from "../helpers/registration.js";
 
 const container = createContainer();
 const app = createApp({ container });
@@ -58,7 +59,7 @@ describe("who the API counts as online", () => {
   it("takes a person out of the roster the moment they sign out", async () => {
     await createInvite("invite-presence");
     const browser = request.agent(app);
-    await browser.post("/api/auth/register").send({
+    await registerAccount(browser, {
       name: "Boris", email: "boris@example.com", password: "hunter2hunter2",
       inviteCode: "invite-presence",
     }).expect(201);

@@ -17,12 +17,12 @@ function appWith(useCases: Record<string, ReturnType<typeof vi.fn>>) {
 
 describe("identity HTTP adapter", () => {
   it("validates and translates registration", async () => {
-    const register = vi.fn().mockResolvedValue({ accessToken: "access", refreshToken: "refresh" });
+    const register = vi.fn().mockResolvedValue(undefined);
     const app = appWith({ register });
-    const response = await request(app).post("/api/auth/register").send({ name: " Buyer ", email: "BUYER@ACME.COM ", password: "password123", inviteCode: "invite" });
-    expect(response.status).toBe(201);
-    expect(register).toHaveBeenCalledWith({ name: "Buyer", email: "buyer@acme.com", password: "password123", inviteCode: "invite" });
-    expect(response.body).toEqual({ accessToken: "access", refreshToken: "refresh" });
+    const response = await request(app).post("/api/auth/register").send({ name: " Buyer ", email: "BUYER@ACME.COM ", password: "password123", inviteCode: "invite", telegram: "@buyer" });
+    expect(response.status).toBe(202);
+    expect(register).toHaveBeenCalledWith({ name: "Buyer", email: "buyer@acme.com", password: "password123", inviteCode: "invite", telegram: "buyer" });
+    expect(response.body).toEqual({});
   });
 
   it("keeps logout and profile HTTP contracts", async () => {

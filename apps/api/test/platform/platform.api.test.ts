@@ -6,6 +6,7 @@ import { prisma } from "../../src/shared/infrastructure/prisma.js";
 import { resetIdentityRateLimits } from "../../src/modules/identity/presentation/http/identity-http.js";
 import { resetDb } from "../helpers/db.js";
 import { currentOrg, signInAs, signInAsPlatformAdmin } from "../helpers/auth.js";
+import { registerAccount } from "../helpers/registration.js";
 
 const app = createApp();
 const ORGANIZATIONS = "/api/platform/organizations";
@@ -177,7 +178,7 @@ describe("adding an organization", () => {
 
     expect((await request(app).get(`/api/registration/${code}`)).body)
       .toEqual({ registrationType: "EMPLOYEE", email: "owner@acme.com" });
-    const registered = await request(app).post("/api/auth/register").send({
+    const registered = await registerAccount(app, {
       name: "Owner", email: "owner@acme.com", password: "hunter2hunter2", inviteCode: code,
     });
 
@@ -200,7 +201,7 @@ describe("adding an organization", () => {
     const created = await addOrganization(auth);
     const code = created.body.registrationUrl.split("/").pop();
 
-    const res = await request(app).post("/api/auth/register").send({
+    const res = await registerAccount(app, {
       name: "Intruder", email: "intruder@acme.com", password: "hunter2hunter2", inviteCode: code,
     });
     expect(res.status).toBe(403);

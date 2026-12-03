@@ -14,6 +14,7 @@ const SIGNUPS = "/api/trial-signups";
 const signup = {
   organizationName: "Acme Ads",
   name: "Olga",
+  telegram: "@olga",
   email: "olga@acme.com",
   password: "hunter2hunter2",
 };
@@ -56,6 +57,14 @@ describe("POST /api/trial-signups", () => {
     expect(sent[0].text).toContain("24 часа");
     expect(await prisma.organization.count()).toBe(orgs);
     expect(await prisma.user.count({ where: { email: signup.email } })).toBe(0);
+  });
+
+  it("refuses a request without a telegram handle", async () => {
+    const { telegram: _omitted, ...withoutTelegram } = signup;
+    const res = await request(app).post(SIGNUPS).send(withoutTelegram);
+    expect(res.status).toBe(400);
+    expect((await ask({ telegram: "  " })).status).toBe(400);
+    expect(await prisma.trialSignup.count()).toBe(0);
   });
 
   it("answers a registered email the same way and mails nothing", async () => {
@@ -147,6 +156,12 @@ describe("confirming", () => {
     expect(await prisma.trialSignup.count()).toBe(0);
     const me = await request(app).get("/api/auth/me").set("Authorization", `Bearer ${res.body.accessToken}`);
     expect(me.status).toBe(200);
+  });
+
+  it("stores the telegram handle on the new administrator", async () => {
+    await confirm(await linkFor());
+    const user = await prisma.user.findFirstOrThrow({ where: { email: signup.email } });
+    expect(user.telegram).toBe("olga");
   });
 
   it("signs in with the chosen password afterwards", async () => {

@@ -1,5 +1,6 @@
 import type {
   Clock,
+  IdGenerator,
   TransactionContext,
   UnitOfWork,
 } from "#shared/application/index.js";
@@ -52,6 +53,26 @@ export interface InvitationRedemption {
     now: Date,
     details?: ClientRegistration,
   ): Promise<void>;
+  check(code: string, email: string): Promise<void>;
+}
+
+export interface PendingRegistration {
+  readonly id: string;
+  readonly email: string;
+  readonly tokenHash: string;
+  readonly payload: unknown;
+  readonly expiresAt: Date;
+}
+
+export interface PendingRegistrationRepository {
+  replace(context: TransactionContext, value: PendingRegistration): Promise<void>;
+  find(tokenHash: string): Promise<PendingRegistration | null>;
+  consume(context: TransactionContext, tokenHash: string): Promise<boolean>;
+}
+
+export interface RegistrationLinkDelivery {
+  readonly available: boolean;
+  deliver(recipient: { email: string; name: string }, token: string): void;
 }
 
 export interface PasswordPort {
@@ -69,6 +90,9 @@ export interface TokenPort {
   generateReset(): string;
   hashReset(token: string): string;
   resetExpiry(now: Date): Date;
+  generateRegistration(): string;
+  hashRegistration(token: string): string;
+  registrationExpiry(now: Date): Date;
 }
 
 export interface RefreshSessionRepository {
@@ -125,6 +149,9 @@ export interface IdentityDependencies {
   readonly tokens: TokenPort;
   readonly sessions: RefreshSessionRepository;
   readonly resets: PasswordResetRepository;
+  readonly pendingRegistrations: PendingRegistrationRepository;
+  readonly registrationLinks: RegistrationLinkDelivery;
+  readonly ids: IdGenerator;
   readonly locks: SignInLockRepository;
   readonly secondFactor: SecondFactorGate;
   readonly resetLinks: ResetLinkDelivery;

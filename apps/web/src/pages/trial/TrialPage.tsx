@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, Navigate } from "react-router-dom";
 import { Button, CenteredPanel, TextField, useAlerts } from "@/shared/ui/index.js";
-import { ApiError, hasSession, isEmail } from "@/shared/lib/index.js";
+import { ApiError, hasSession, hasTelegramHandle, isEmail } from "@/shared/lib/index.js";
 import { t } from "@/shared/config/index.js";
 import { trialApi } from "@/features/auth/index.js";
 
@@ -12,6 +12,7 @@ const MIN_PASSWORD = 8;
 interface TrialValues {
   organizationName: string;
   name: string;
+  telegram: string;
   email: string;
   password: string;
   confirmation: string;
@@ -21,16 +22,17 @@ export function TrialPage() {
   const { raise } = useAlerts();
   const [sent, setSent] = useState(false);
   const { register, handleSubmit, getValues, formState: { errors, isSubmitting } } = useForm<TrialValues>({
-    defaultValues: { organizationName: "", name: "", email: "", password: "", confirmation: "" },
+    defaultValues: { organizationName: "", name: "", telegram: "", email: "", password: "", confirmation: "" },
   });
 
   if (hasSession()) return <Navigate to="/" replace />;
 
-  const submit = handleSubmit(async ({ organizationName, name, email, password }) => {
+  const submit = handleSubmit(async ({ organizationName, name, telegram, email, password }) => {
     try {
       await trialApi.request({
         organizationName: organizationName.trim(),
         name: name.trim(),
+        telegram: telegram.trim(),
         email: email.trim(),
         password,
       });
@@ -65,6 +67,11 @@ export function TrialPage() {
             autoComplete="name"
             error={errors.name?.message}
             {...register("name", { validate: (value) => value.trim() !== "" || t("trial.name.required") })}
+          />
+          <TextField
+            label={t("contacts.telegram")}
+            error={errors.telegram?.message}
+            {...register("telegram", { validate: (value) => hasTelegramHandle(value) || t("contacts.telegram.required") })}
           />
           <TextField
             label={t("auth.email.label")}

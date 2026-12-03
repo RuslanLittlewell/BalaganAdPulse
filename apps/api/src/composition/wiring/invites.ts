@@ -56,6 +56,7 @@ export function wireInvites(
   });
   return {
     redeem: invites.redeem,
+    check: invites.check,
     inviteRouter: createInviteRouter(invites),
     registrationResolverRouter: createRegistrationResolverRouter(invites),
   };

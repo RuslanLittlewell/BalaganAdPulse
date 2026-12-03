@@ -99,7 +99,7 @@ describe("the page Google sends the browser back to", () => {
   });
 
   it("sends a refusal at Google back to the project that asked as failed", async () => {
-    const opened = await prisma.googleAuthorization.create({
+    const opened = await prisma.oAuthSignIn.create({
       data: { projectId, userId: "u", expiresAt: new Date(Date.now() + 60_000) },
     });
 
@@ -107,11 +107,11 @@ describe("the page Google sends the browser back to", () => {
 
     expect(res.status).toBe(302);
     expect(res.headers.location).toMatch(new RegExp(`/projects/${projectId}\\?google=failed$`));
-    expect(await prisma.googleAuthorization.findUnique({ where: { id: opened.id } })).toBeNull();
+    expect(await prisma.oAuthSignIn.findUnique({ where: { id: opened.id } })).toBeNull();
   });
 
   it("sends a refused Search Console sign-in back under its own name", async () => {
-    const opened = await prisma.googleAuthorization.create({
+    const opened = await prisma.oAuthSignIn.create({
       data: { projectId, userId: "u", purpose: "SEARCH_CONSOLE", expiresAt: new Date(Date.now() + 60_000) },
     });
 
@@ -122,7 +122,7 @@ describe("the page Google sends the browser back to", () => {
   });
 
   it("sends a refused Analytics sign-in back under its own name", async () => {
-    const opened = await prisma.googleAuthorization.create({
+    const opened = await prisma.oAuthSignIn.create({
       data: { projectId, userId: "u", purpose: "SITE_ANALYTICS", expiresAt: new Date(Date.now() + 60_000) },
     });
 

@@ -18,7 +18,7 @@ without manual entry.
 - A Yandex campaign, ad group and ad report the result type conversions.
 - Opening an ad's preview reads its creative from Direct and keeps it, as for Meta and Google:
   images, video thumbnails with a link to watch, and the ad's headlines and texts.
-- Each Yandex connection gets a panel titled «Яндекс Директ» and a tab `Яндекс · account`.
+- Each Yandex connection gets a panel titled «Яндекс Директ» and a tab `Яндекс Директ · account`.
 - The provider window makes **Yandex** selectable.
 - Out of scope: Direct leads, Metrica goals shown one by one as their own result types, Metrica
   traffic figures (bounce rate, depth), and the search query report. Goals are left for a

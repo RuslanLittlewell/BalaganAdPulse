@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { CheckIcon, RefreshCwIcon } from "lucide-react";
-import { ApiError, formatDateTime, http, navigation } from "@/shared/lib/index.js";
-import { t } from "@/shared/config/index.js";
+import { ApiError, http, navigation } from "@/shared/lib/index.js";
+import { t, type MessageKey } from "@/shared/config/index.js";
 import {
   Button,
   Dialog,
@@ -11,7 +10,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  ProviderLogo,
   Select,
   SourceChip,
   SelectContent,
@@ -22,7 +20,73 @@ import {
 } from "@/shared/ui/index.js";
 import { tariffRefusal } from "@/entities/tariff/index.js";
 
-export interface GoogleConnection {
+export interface AdNetwork {
+  readonly provider: "GOOGLE" | "YANDEX";
+  readonly slug: "google" | "yandex";
+  readonly copy: {
+    readonly title: MessageKey;
+    readonly api: MessageKey;
+    readonly settings: MessageKey;
+    readonly account: MessageKey;
+    readonly choose: MessageKey;
+    readonly loading: MessageKey;
+    readonly empty: MessageKey;
+    readonly signInAgain: MessageKey;
+    readonly help: MessageKey;
+    readonly token: MessageKey;
+    readonly signIn: MessageKey;
+    readonly configuration: MessageKey;
+    readonly access: MessageKey;
+    readonly provider: MessageKey;
+    readonly units: MessageKey | null;
+  };
+}
+
+export const GOOGLE_ADS: AdNetwork = {
+  provider: "GOOGLE",
+  slug: "google",
+  copy: {
+    title: "google.title",
+    api: "google.api",
+    settings: "google.settings",
+    account: "google.account",
+    choose: "google.choose",
+    loading: "google.loading",
+    empty: "google.empty",
+    signInAgain: "google.signInAgain",
+    help: "google.help",
+    token: "google.error.token",
+    signIn: "google.error.signIn",
+    configuration: "google.error.configuration",
+    access: "google.error.access",
+    provider: "google.error.provider",
+    units: null,
+  },
+};
+
+export const YANDEX_DIRECT: AdNetwork = {
+  provider: "YANDEX",
+  slug: "yandex",
+  copy: {
+    title: "yandex.title",
+    api: "yandex.api",
+    settings: "yandex.settings",
+    account: "yandex.account",
+    choose: "yandex.choose",
+    loading: "yandex.loading",
+    empty: "yandex.empty",
+    signInAgain: "yandex.signInAgain",
+    help: "yandex.help",
+    token: "yandex.error.token",
+    signIn: "yandex.error.signIn",
+    configuration: "yandex.error.configuration",
+    access: "yandex.error.access",
+    provider: "yandex.error.provider",
+    units: "yandex.error.units",
+  },
+};
+
+export interface AdConnection {
   id: string;
   accountId: string;
   status: "QUEUED" | "RUNNING" | "SUCCESS" | "ERROR" | "AUTH_REQUIRED";
@@ -31,7 +95,7 @@ export interface GoogleConnection {
   health: SourceHealthView;
 }
 
-interface GoogleAccount {
+interface AdAccount {
   accountId: string;
   name: string;
   currency: string;
@@ -39,55 +103,59 @@ interface GoogleAccount {
   loginCustomerId: string | null;
 }
 
-interface GoogleAccounts {
+interface AdAccounts {
   renewing: boolean;
-  accounts: GoogleAccount[];
+  accounts: AdAccount[];
 }
 
 const integrationsPath = (projectId: string) => `/projects/${projectId}/integrations`;
 const integrationsKey = (projectId: string) => ["integrations", projectId];
 
-const failureText = (code: unknown) => {
+const failureText = (network: AdNetwork, code: unknown) => {
   switch (code) {
     case "TOKEN":
-      return t("google.error.token");
+      return t(network.copy.token);
     case "ACCESS":
-      return t("google.error.access");
+      return t(network.copy.access);
     case "CURRENCY":
       return t("meta.error.currency");
+    case "UNITS":
+      return t(network.copy.units ?? network.copy.provider);
     case "CONFIGURATION":
-      return t("google.error.configuration");
+      return t(network.copy.configuration);
     case "CONFLICT":
       return t("meta.error.conflict");
     default:
-      return t("google.error.provider");
+      return t(network.copy.provider);
   }
 };
 
-export const googleFailureOf = (error: unknown) => {
+export const adSignInFailureOf = (network: AdNetwork, error: unknown) => {
   const refusal = tariffRefusal(error);
   if (refusal) return refusal;
   if (error instanceof ApiError && error.status === 409) return t("meta.error.duplicate");
   const code = error instanceof ApiError
     ? (error.details[0] as { code?: string } | undefined)?.code
     : undefined;
-  return failureText(code);
+  return failureText(network, code);
 };
 
-export async function startGoogleSignIn(projectId: string, integrationId?: string): Promise<void> {
+export async function startAdSignIn(network: AdNetwork, projectId: string, integrationId?: string): Promise<void> {
   const { url } = await http.post<{ url: string }>(
-    `${integrationsPath(projectId)}/google/authorize`,
+    `${integrationsPath(projectId)}/${network.slug}/authorize`,
     integrationId ? { integrationId } : {},
   );
   navigation.go(url);
 }
 
-export function GoogleConnectionCard({
+export function AdConnectionCard({
+  network,
   projectId,
   connection,
 }: {
+  network: AdNetwork;
   projectId: string;
-  connection: GoogleConnection;
+  connection: AdConnection;
 }) {
   const queryClient = useQueryClient();
   const [settings, setSettings] = useState(false);
@@ -99,11 +167,11 @@ export function GoogleConnectionCard({
     setPending(true);
     setFailure(null);
     try {
-      const saved = await http.post<GoogleConnection>(`${integrationsPath(projectId)}/${connection.id}/sync`, {});
-      queryClient.setQueryData<GoogleConnection[]>(integrationsKey(projectId), (list) =>
+      const saved = await http.post<AdConnection>(`${integrationsPath(projectId)}/${connection.id}/sync`, {});
+      queryClient.setQueryData<AdConnection[]>(integrationsKey(projectId), (list) =>
         list?.map((item) => (item.id === saved.id ? saved : item)));
     } catch (error) {
-      setFailure(googleFailureOf(error));
+      setFailure(adSignInFailureOf(network, error));
     } finally {
       setPending(false);
     }
@@ -112,35 +180,37 @@ export function GoogleConnectionCard({
   return (
     <>
       <SourceChip
-        provider="GOOGLE"
-        name={t("google.title")}
+        provider={network.provider}
+        name={t(network.copy.title)}
         health={connection.health}
         lastSuccessAt={connection.lastSuccessAt}
         updating={pending || busy}
         message={failure}
         onRefresh={() => void refresh()}
         refreshDisabled={pending}
-        apiLabel={t("google.api")}
+        apiLabel={t(network.copy.api)}
         onApi={() => setSettings(true)}
         onReconnect={() => {
           setFailure(null);
-          startGoogleSignIn(projectId, connection.id).catch((error: unknown) => setFailure(googleFailureOf(error)));
+          startAdSignIn(network, projectId, connection.id).catch((error: unknown) => setFailure(adSignInFailureOf(network, error)));
         }}
       />
       {settings && (
-        <GoogleSettingsDialog projectId={projectId} connection={connection} onClose={() => setSettings(false)} />
+        <AdSettingsDialog network={network} projectId={projectId} connection={connection} onClose={() => setSettings(false)} />
       )}
     </>
   );
 }
 
-function GoogleSettingsDialog({
+function AdSettingsDialog({
+  network,
   projectId,
   connection,
   onClose,
 }: {
+  network: AdNetwork;
   projectId: string;
-  connection: GoogleConnection;
+  connection: AdConnection;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -151,9 +221,9 @@ function GoogleSettingsDialog({
     setPending(true);
     setFailure(null);
     try {
-      await startGoogleSignIn(projectId, connection.id);
+      await startAdSignIn(network, projectId, connection.id);
     } catch (error) {
-      setFailure(googleFailureOf(error));
+      setFailure(adSignInFailureOf(network, error));
       setPending(false);
     }
   };
@@ -162,11 +232,11 @@ function GoogleSettingsDialog({
     setFailure(null);
     try {
       await http.del(`${integrationsPath(projectId)}/${connection.id}`);
-      queryClient.setQueryData<GoogleConnection[]>(integrationsKey(projectId), (list) =>
+      queryClient.setQueryData<AdConnection[]>(integrationsKey(projectId), (list) =>
         list?.filter((item) => item.id !== connection.id));
       onClose();
     } catch (error) {
-      setFailure(googleFailureOf(error));
+      setFailure(adSignInFailureOf(network, error));
       setPending(false);
     }
   };
@@ -175,13 +245,13 @@ function GoogleSettingsDialog({
     <Dialog open onOpenChange={(value) => { if (!value) onClose(); }}>
       <DialogContent className="h-auto">
         <DialogHeader>
-          <DialogTitle>{t("google.settings")}</DialogTitle>
+          <DialogTitle>{t(network.copy.settings)}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-3">
           <p className="text-sm">
-            {t("google.account")}: <span className="font-medium">{connection.accountId}</span>
+            {t(network.copy.account)}: <span className="font-medium">{connection.accountId}</span>
           </p>
-          <p className="text-xs text-muted-foreground">{t("google.help")}</p>
+          <p className="text-xs text-muted-foreground">{t(network.copy.help)}</p>
           {failure && <p role="alert" className="text-xs text-destructive">{failure}</p>}
           <DialogFooter className="flex-wrap gap-2">
             <Button type="button" variant="ghost" disabled={pending} onClick={() => void disconnect()}>
@@ -191,7 +261,7 @@ function GoogleSettingsDialog({
               {t("action.cancel")}
             </Button>
             <Button type="button" disabled={pending} onClick={() => void signInAgain()}>
-              {t("google.signInAgain")}
+              {t(network.copy.signInAgain)}
             </Button>
           </DialogFooter>
         </div>
@@ -200,9 +270,9 @@ function GoogleSettingsDialog({
   );
 }
 
-export function GoogleReturn({ projectId }: { projectId: string }) {
+export function AdSignInReturn({ network, projectId }: { network: AdNetwork; projectId: string }) {
   const [params, setParams] = useSearchParams();
-  const returned = params.get("google");
+  const returned = params.get(network.slug);
   const [authorization, setAuthorization] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -211,23 +281,24 @@ export function GoogleReturn({ projectId }: { projectId: string }) {
     if (returned === "failed") setFailed(true);
     else setAuthorization(returned);
     setParams((current) => {
-      current.delete("google");
+      current.delete(network.slug);
       return current;
     }, { replace: true });
-  }, [returned, setParams]);
+  }, [returned, setParams, network.slug]);
 
   return (
     <>
       {failed && (
         <section className="flex items-center gap-2 rounded-lg border border-border glass-card p-3">
-          <p role="alert" className="text-xs text-destructive">{t("google.error.signIn")}</p>
+          <p role="alert" className="text-xs text-destructive">{t(network.copy.signIn)}</p>
           <Button variant="outline" size="sm" onClick={() => setFailed(false)}>
             {t("action.close")}
           </Button>
         </section>
       )}
       {authorization && (
-        <GoogleAccountDialog
+        <AdAccountDialog
+          network={network}
           projectId={projectId}
           authorization={authorization}
           onClose={() => setAuthorization(null)}
@@ -237,20 +308,22 @@ export function GoogleReturn({ projectId }: { projectId: string }) {
   );
 }
 
-function GoogleAccountDialog({
+function AdAccountDialog({
+  network,
   projectId,
   authorization,
   onClose,
 }: {
+  network: AdNetwork;
   projectId: string;
   authorization: string;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
   const accounts = useQuery({
-    queryKey: ["google-accounts", projectId, authorization],
-    queryFn: () => http.get<GoogleAccounts>(
-      `${integrationsPath(projectId)}/google/accounts?authorization=${authorization}`,
+    queryKey: [`${network.slug}-accounts`, projectId, authorization],
+    queryFn: () => http.get<AdAccounts>(
+      `${integrationsPath(projectId)}/${network.slug}/accounts?authorization=${authorization}`,
     ),
     retry: false,
     staleTime: Infinity,
@@ -261,18 +334,18 @@ function GoogleAccountDialog({
   const [failure, setFailure] = useState<string | null>(null);
   const renewing = useRef(false);
 
-  const connect = async (account?: GoogleAccount) => {
+  const connect = async (account?: AdAccount) => {
     setPending(true);
     setFailure(null);
     try {
-      await http.post<GoogleConnection>(`${integrationsPath(projectId)}/google`, {
+      await http.post<AdConnection>(`${integrationsPath(projectId)}/${network.slug}`, {
         authorization,
         ...(account ? { accountId: account.accountId, loginCustomerId: account.loginCustomerId } : {}),
       });
       await queryClient.invalidateQueries({ queryKey: integrationsKey(projectId) });
       onClose();
     } catch (error) {
-      setFailure(googleFailureOf(error));
+      setFailure(adSignInFailureOf(network, error));
       setPending(false);
     }
   };
@@ -285,25 +358,25 @@ function GoogleAccountDialog({
 
   const list = accounts.data?.accounts ?? [];
   const picked = list.find((account) => account.accountId === chosen);
-  const loadFailure = accounts.isError ? googleFailureOf(accounts.error) : null;
+  const loadFailure = accounts.isError ? adSignInFailureOf(network, accounts.error) : null;
 
   return (
     <Dialog open onOpenChange={(value) => { if (!value && !pending) onClose(); }}>
       <DialogContent className="h-auto">
         <DialogHeader>
-          <DialogTitle>{t("google.choose")}</DialogTitle>
+          <DialogTitle>{t(network.copy.choose)}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-3">
           {accounts.isPending || accounts.data?.renewing ? (
-            <p className="text-sm text-muted-foreground">{t("google.loading")}</p>
+            <p className="text-sm text-muted-foreground">{t(network.copy.loading)}</p>
           ) : loadFailure ? (
             <p role="alert" className="text-xs text-destructive">{loadFailure}</p>
           ) : list.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("google.empty")}</p>
+            <p className="text-sm text-muted-foreground">{t(network.copy.empty)}</p>
           ) : (
             <Select value={chosen} onValueChange={setChosen} disabled={pending}>
-              <SelectTrigger aria-label={t("google.account")} className="w-full">
-                <SelectValue placeholder={t("google.account")} />
+              <SelectTrigger aria-label={t(network.copy.account)} className="w-full">
+                <SelectValue placeholder={t(network.copy.account)} />
               </SelectTrigger>
               <SelectContent>
                 {list.map((account) => (
@@ -314,7 +387,7 @@ function GoogleAccountDialog({
               </SelectContent>
             </Select>
           )}
-          <p className="text-xs text-muted-foreground">{t("google.help")}</p>
+          <p className="text-xs text-muted-foreground">{t(network.copy.help)}</p>
           {failure && <p role="alert" className="text-xs text-destructive">{failure}</p>}
           <DialogFooter className="flex-wrap gap-2">
             <Button type="button" variant="outline" disabled={pending} onClick={onClose}>

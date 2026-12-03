@@ -3,7 +3,7 @@ import { config } from "#shared/infrastructure/config.js";
 import { ProviderError } from "#modules/integrations/domain/integration.js";
 import { AesCredentialCipher } from "#modules/integrations/infrastructure/credential-cipher.js";
 import { ANALYTICS_SCOPE, GoogleOAuth, SEARCH_CONSOLE_SCOPE } from "#modules/integrations/infrastructure/google-oauth.js";
-import { PrismaGoogleAuthorizations } from "#modules/integrations/infrastructure/prisma-google-authorizations.js";
+import { PrismaSignIns } from "#modules/integrations/infrastructure/prisma-sign-ins.js";
 import {
   createPageCheck,
   createReadUseCases,
@@ -91,7 +91,7 @@ export function wireSeo(
   const trafficJobs = new PrismaTrafficJobs(prisma);
   const dependencies = {
     sites,
-    signIns: new PrismaGoogleAuthorizations(prisma),
+    signIns: new PrismaSignIns(prisma, "GOOGLE"),
     cipher,
     console,
     analytics,

@@ -37,18 +37,19 @@ model ProjectIntegration {
   @@map("project_integration")
 }
 
-model GoogleAuthorization {
-  id                    String   @id @default(uuid())
-  projectId             String   @map("project_id")
-  project               Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  userId                String   @map("user_id")
-  integrationId         String?  @map("integration_id")
-  purpose               String   @default("ADS") @db.VarChar(16)
-  encryptedRefreshToken String?  @map("encrypted_refresh_token")
-  expiresAt             DateTime @map("expires_at")
-  createdAt             DateTime @default(now()) @map("created_at")
+model OAuthSignIn {
+  id                  String   @id @default(uuid())
+  provider            String   @default("GOOGLE") @db.VarChar(16)
+  projectId           String   @map("project_id")
+  project             Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId              String   @map("user_id")
+  integrationId       String?  @map("integration_id")
+  purpose             String   @default("ADS") @db.VarChar(16)
+  encryptedCredential String?  @map("encrypted_credential")
+  expiresAt           DateTime @map("expires_at")
+  createdAt           DateTime @default(now()) @map("created_at")
 
   @@index([expiresAt])
   @@index([projectId])
-  @@map("google_authorization")
+  @@map("oauth_sign_in")
 }

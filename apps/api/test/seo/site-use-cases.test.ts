@@ -64,7 +64,7 @@ function fixture(options: { configured?: boolean; connected?: SeoSite[]; propert
     sites,
     signIns: {
       open: async (data, _now, expiresAt) => {
-        const record = { id: `auth-${++sequence}`, encryptedRefreshToken: null, ...data, expiresAt };
+        const record = { id: `auth-${++sequence}`, encryptedCredential: null, ...data, expiresAt };
         signIns.set(record.id, record);
         return record;
       },
@@ -94,7 +94,7 @@ function fixture(options: { configured?: boolean; connected?: SeoSite[]; propert
     const { url } = await service.start(actor, "p1", siteId);
     const state = new URL(url).searchParams.get("state")!;
     const pending = signIns.get(state)!;
-    signIns.set(state, { ...pending, encryptedRefreshToken: "enc(refresh)" });
+    signIns.set(state, { ...pending, encryptedCredential: "enc(refresh)" });
     return state;
   };
   return { service, sites, console, audit, signIns, signedIn, connected };
@@ -153,7 +153,7 @@ describe("choosing a site", () => {
     const d = fixture();
     d.signIns.set("ads", {
       id: "ads", projectId: "p1", userId: "u1", integrationId: null, purpose: "ADS",
-      encryptedRefreshToken: "enc(refresh)", expiresAt: new Date(NOW.getTime() + 60_000),
+      encryptedCredential: "enc(refresh)", expiresAt: new Date(NOW.getTime() + 60_000),
     });
     await expect(d.service.choices(admin, "p1", "ads")).rejects.toMatchObject({ category: "not-found" });
   });

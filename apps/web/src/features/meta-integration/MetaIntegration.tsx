@@ -23,14 +23,14 @@ import { useAuth, useModuleEnabled } from "@/features/auth/index.js";
 import { HINTS, useHint } from "@/features/hints/index.js";
 import { LeadsSetupInfo } from "./LeadsSetupInfo.js";
 import { SourceWarnings, type SourceWarning } from "./SourceWarnings.js";
-import { GoogleConnectionCard, GoogleReturn, googleFailureOf, startGoogleSignIn } from "@/features/google-integration/index.js";
+import { AdConnectionCard, AdSignInReturn, adSignInFailureOf, GOOGLE_ADS, startAdSignIn, YANDEX_DIRECT } from "@/features/ad-sign-in/index.js";
 import { AnalyticsReturn, SeoConnectionCard, SeoReturn, seoFailureOf, startAnalyticsSignIn, startSeoSignIn } from "@/features/seo-integration/index.js";
 import { useSeoSites } from "@/entities/seo/index.js";
 import { tariffRefusal } from "@/entities/tariff/index.js";
 
 export interface Connection {
   id: string;
-  provider: "META" | "GOOGLE";
+  provider: "META" | "GOOGLE" | "YANDEX";
   accountId: string;
   currency: string;
   timezone: string;
@@ -49,7 +49,7 @@ interface LeadImport {
 }
 
 const PROVIDERS: readonly IntegrationProvider[] = ["META", "GOOGLE", "SEARCH_CONSOLE", "YANDEX", "TIKTOK", "GPT"];
-const AVAILABLE: readonly IntegrationProvider[] = ["META", "GOOGLE", "SEARCH_CONSOLE"];
+const AVAILABLE: readonly IntegrationProvider[] = ["META", "GOOGLE", "SEARCH_CONSOLE", "YANDEX"];
 
 const integrationsPath = (projectId: string) => `/projects/${projectId}/integrations`;
 const integrationsKey = (projectId: string) => ["integrations", projectId];
@@ -132,7 +132,7 @@ export function MetaIntegration({ projectId }: { projectId: string }) {
   const sites = useSeoSites(allowed ? projectId : null);
   const [choosing, setChoosing] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [googleFailure, setGoogleFailure] = useState<string | null>(null);
+  const [signInFailure, setSignInFailure] = useState<string | null>(null);
   const [reconnectingMeta, setReconnectingMeta] = useState<string | null>(null);
   useRefreshOnImport(projectId, connections.data);
   const { role } = useAuth();
@@ -144,13 +144,16 @@ export function MetaIntegration({ projectId }: { projectId: string }) {
   const warnings: SourceWarning[] = [
     ...(connections.data ?? []).filter((connection) => connection.health.state === "RED").map((connection) => ({
       key: connection.id,
-      name: t(connection.provider === "GOOGLE" ? "google.title" : "meta.title"),
+      name: t(connection.provider === "META" ? "meta.title" : (connection.provider === "GOOGLE" ? GOOGLE_ADS : YANDEX_DIRECT).copy.title),
       reason: connection.health.reason,
       onReconnect: () => {
-        if (connection.provider === "GOOGLE") {
-          setGoogleFailure(null);
-          startGoogleSignIn(projectId, connection.id).catch((error: unknown) => setGoogleFailure(googleFailureOf(error)));
-        } else setReconnectingMeta(connection.id);
+        if (connection.provider === "META") {
+          setReconnectingMeta(connection.id);
+          return;
+        }
+        const network = connection.provider === "GOOGLE" ? GOOGLE_ADS : YANDEX_DIRECT;
+        setSignInFailure(null);
+        startAdSignIn(network, projectId, connection.id).catch((error: unknown) => setSignInFailure(adSignInFailureOf(network, error)));
       },
     })),
     ...(sites.data ?? []).flatMap((site) => {
@@ -161,9 +164,9 @@ export function MetaIntegration({ projectId }: { projectId: string }) {
         name: `${t("seo.title")} ${site.label}`,
         reason: health.reason,
         onReconnect: () => {
-          setGoogleFailure(null);
+          setSignInFailure(null);
           const again = site.analytics ? startAnalyticsSignIn(projectId, site.id) : startSeoSignIn(projectId, site.id);
-          again.catch((error: unknown) => setGoogleFailure(seoFailureOf(error)));
+          again.catch((error: unknown) => setSignInFailure(seoFailureOf(error)));
         },
       }];
     }),
@@ -182,20 +185,21 @@ export function MetaIntegration({ projectId }: { projectId: string }) {
             </Button>
           </section>
         )}
-        <GoogleReturn projectId={projectId} />
+        <AdSignInReturn network={GOOGLE_ADS} projectId={projectId} />
+        <AdSignInReturn network={YANDEX_DIRECT} projectId={projectId} />
         <SeoReturn projectId={projectId} />
         <AnalyticsReturn projectId={projectId} />
-        {googleFailure && (
+        {signInFailure && (
           <section className="flex items-center gap-2 rounded-lg border border-border glass-card p-3">
-            <p role="alert" className="text-xs text-destructive">{googleFailure}</p>
-            <Button variant="outline" size="sm" onClick={() => setGoogleFailure(null)}>
+            <p role="alert" className="text-xs text-destructive">{signInFailure}</p>
+            <Button variant="outline" size="sm" onClick={() => setSignInFailure(null)}>
               {t("action.close")}
             </Button>
           </section>
         )}
-        {(connections.data ?? []).map((connection) => connection.provider === "GOOGLE"
-          ? <GoogleConnectionCard key={connection.id} projectId={projectId} connection={connection} />
-          : <MetaConnectionCard key={connection.id} projectId={projectId} connection={connection} />)}
+        {(connections.data ?? []).map((connection) => connection.provider === "META"
+          ? <MetaConnectionCard key={connection.id} projectId={projectId} connection={connection} />
+          : <AdConnectionCard key={connection.id} network={connection.provider === "GOOGLE" ? GOOGLE_ADS : YANDEX_DIRECT} projectId={projectId} connection={connection} />)}
         {(sites.data ?? []).map((site) => <SeoConnectionCard key={site.id} projectId={projectId} site={site} />)}
         <Hint
           open={firstAccount.open && !choosing && !adding}
@@ -219,14 +223,15 @@ export function MetaIntegration({ projectId }: { projectId: string }) {
           onClose={() => setChoosing(false)}
           onChoose={(provider) => {
             setChoosing(false);
-            if (provider === "GOOGLE") {
-              setGoogleFailure(null);
-              startGoogleSignIn(projectId).catch((error: unknown) => setGoogleFailure(googleFailureOf(error)));
+            if (provider === "GOOGLE" || provider === "YANDEX") {
+              const network = provider === "GOOGLE" ? GOOGLE_ADS : YANDEX_DIRECT;
+              setSignInFailure(null);
+              startAdSignIn(network, projectId).catch((error: unknown) => setSignInFailure(adSignInFailureOf(network, error)));
               return;
             }
             if (provider === "SEARCH_CONSOLE") {
-              setGoogleFailure(null);
-              startSeoSignIn(projectId).catch((error: unknown) => setGoogleFailure(seoFailureOf(error)));
+              setSignInFailure(null);
+              startSeoSignIn(projectId).catch((error: unknown) => setSignInFailure(seoFailureOf(error)));
               return;
             }
             setAdding(true);

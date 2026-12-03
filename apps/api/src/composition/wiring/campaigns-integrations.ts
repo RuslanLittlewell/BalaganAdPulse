@@ -10,21 +10,31 @@ import {
 } from "#modules/campaigns/infrastructure/prisma-campaign-repositories.js";
 import { PrismaMetricRepository } from "#modules/campaigns/infrastructure/prisma-metric-repository.js";
 import { createImportWorker } from "#modules/integrations/application/import-worker.js";
-import { createGoogleUseCases } from "#modules/integrations/application/google-use-cases.js";
+import { createAdSignInUseCases, GOOGLE_ADS, YANDEX_DIRECT } from "#modules/integrations/application/ad-sign-in-use-cases.js";
 import { createIntegrationUseCases } from "#modules/integrations/application/integration-use-cases.js";
 import { createLeadPollWorker } from "#modules/integrations/application/lead-poll-worker.js";
 import { S3CreativeFiles } from "#modules/integrations/infrastructure/creative-files.js";
 import { AesCredentialCipher } from "#modules/integrations/infrastructure/credential-cipher.js";
 import { GoogleAdsProvider } from "#modules/integrations/infrastructure/google-ads-provider.js";
 import { GoogleOAuth } from "#modules/integrations/infrastructure/google-oauth.js";
-import { PrismaGoogleAuthorizations } from "#modules/integrations/infrastructure/prisma-google-authorizations.js";
+import { PrismaSignIns } from "#modules/integrations/infrastructure/prisma-sign-ins.js";
+import { readCredential, writeCredential } from "#modules/integrations/infrastructure/yandex-credential.js";
+import { YandexDirect } from "#modules/integrations/infrastructure/yandex-direct.js";
+import { YandexOAuth } from "#modules/integrations/infrastructure/yandex-oauth.js";
 import { GraphProvider } from "#modules/integrations/infrastructure/graph-provider.js";
 import { PrismaAdLocator } from "#modules/integrations/infrastructure/prisma-ad-locator.js";
 import { PrismaCreativeStore } from "#modules/integrations/infrastructure/prisma-creative-store.js";
 import { PrismaImportJobs } from "#modules/integrations/infrastructure/prisma-import-jobs.js";
 import { PrismaIntegrationRepository } from "#modules/integrations/infrastructure/prisma-integration-repository.js";
 import { PrismaLeadPollJobs } from "#modules/integrations/infrastructure/prisma-lead-poll-jobs.js";
-import { addGoogleIntegrationRoutes, createGoogleCallbackRouter } from "#modules/integrations/presentation/http/google-integration-http.js";
+import {
+  addAdSignInRoutes,
+  createSignInCallbackRouter,
+  googleCustomerId,
+  googleReturnKey,
+  yandexLogin,
+  yandexReturnKey,
+} from "#modules/integrations/presentation/http/ad-sign-in-http.js";
 import { createAdPreviewRouter, createIntegrationRouter } from "#modules/integrations/presentation/http/integration-http.js";
 import { config } from "#shared/infrastructure/config.js";
 import type { ClientsAndProjects } from "./clients-projects.js";
@@ -57,7 +67,7 @@ export function wireCampaignsAndIntegrations(
     audit,
     tariffs,
   });
-  const googleIntegrations = createGoogleUseCases({
+  const signInBase = {
     repository: integrationRepository,
     cipher,
     projects: projectRepository,
@@ -65,13 +75,30 @@ export function wireCampaignsAndIntegrations(
     unitOfWork,
     audit,
     tariffs,
-    authorizations: new PrismaGoogleAuthorizations(prisma),
-    google: oauth && googleAds
+  };
+  const googleIntegrations = createAdSignInUseCases(GOOGLE_ADS, {
+    ...signInBase,
+    signIns: new PrismaSignIns(prisma, "GOOGLE"),
+    access: oauth && googleAds
       ? {
           authorizeUrl: (state) => oauth.authorizeUrl(state),
           redeem: (code) => oauth.redeem(code),
           accounts: (refreshToken) => googleAds.accounts(refreshToken),
           account: (accountId, login, refreshToken) => googleAds.account(accountId, login, refreshToken),
+        }
+      : null,
+  });
+  const yandexOAuth = config.yandexDirect ? new YandexOAuth(config.yandexDirect) : null;
+  const yandexDirect = config.yandexDirect ? new YandexDirect(config.yandexDirect.sandbox) : null;
+  const yandexIntegrations = createAdSignInUseCases(YANDEX_DIRECT, {
+    ...signInBase,
+    signIns: new PrismaSignIns(prisma, "YANDEX"),
+    access: yandexOAuth && yandexDirect
+      ? {
+          authorizeUrl: (state) => yandexOAuth.authorizeUrl(state),
+          redeem: async (code) => writeCredential(await yandexOAuth.redeem(code, clock.now())),
+          accounts: (credential) => yandexDirect.accounts(readCredential(credential).accessToken),
+          account: (accountId, agency, credential) => yandexDirect.account(accountId, agency, readCredential(credential).accessToken),
         }
       : null,
   });
@@ -88,8 +115,12 @@ export function wireCampaignsAndIntegrations(
     campaignRepository,
     campaignUseCases: campaigns,
     ...createCampaignHttpRouters(campaigns),
-    integrationRouter: createIntegrationRouter(integrations, (router) => addGoogleIntegrationRoutes(router, googleIntegrations)),
-    googleCallbackRouter: createGoogleCallbackRouter(googleIntegrations, config.appUrl),
+    integrationRouter: createIntegrationRouter(integrations, (router) => {
+      addAdSignInRoutes(router, "google", googleIntegrations, googleCustomerId);
+      addAdSignInRoutes(router, "yandex", yandexIntegrations, yandexLogin);
+    }),
+    googleCallbackRouter: createSignInCallbackRouter(googleIntegrations, config.appUrl, googleReturnKey),
+    yandexCallbackRouter: createSignInCallbackRouter(yandexIntegrations, config.appUrl, yandexReturnKey),
     adPreviewRouter: createAdPreviewRouter(integrations),
     importWorker: createImportWorker({
       jobs: new PrismaImportJobs(prisma),

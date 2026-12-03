@@ -45,7 +45,7 @@ model Project {
   tasks                Task[]
   invitations          InviteProject[]
   integrations         ProjectIntegration[]
-  googleAuthorizations GoogleAuthorization[]
+  oauthSignIns         OAuthSignIn[]
   placements           ProjectPlacement[]
   reports              MonthlyReport[]
   monthFigures         ProjectMonthFigure[]

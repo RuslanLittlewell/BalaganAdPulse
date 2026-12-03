@@ -26,6 +26,13 @@ export interface GoogleAdsConfig {
   apiVersion: string;
 }
 
+export interface YandexDirectConfig {
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+  sandbox: boolean;
+}
+
 export interface Config {
   jwtSecret: string;
   documentation: boolean;
@@ -38,6 +45,7 @@ export interface Config {
   telegramBot: TelegramBotConfig | null;
   supportChat: SupportChatConfig | null;
   googleAds: GoogleAdsConfig | null;
+  yandexDirect: YandexDirectConfig | null;
   googleApiKey: string | null;
   storage: {
     endpoint: string;
@@ -125,6 +133,14 @@ function googleAdsConfig(env: NodeJS.ProcessEnv, appUrl: string | null): GoogleA
   return { clientId, clientSecret, redirectUri, apiVersion };
 }
 
+function yandexDirectConfig(env: NodeJS.ProcessEnv, appUrl: string | null): YandexDirectConfig | null {
+  const clientId = env.YANDEX_OAUTH_CLIENT_ID?.trim();
+  const clientSecret = env.YANDEX_OAUTH_CLIENT_SECRET?.trim();
+  const redirectUri = env.YANDEX_OAUTH_REDIRECT_URI?.trim() || (appUrl ? `${appUrl}/api/integrations/yandex/callback` : "");
+  if (!clientId || !clientSecret || !redirectUri) return null;
+  return { clientId, clientSecret, redirectUri, sandbox: env.YANDEX_DIRECT_SANDBOX?.trim() === "true" };
+}
+
 function mailConfig(env: NodeJS.ProcessEnv): MailConfig | null {
   const user = env.SMTP_USER?.trim();
   const password = env.SMTP_PASSWORD?.trim();
@@ -179,6 +195,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     telegramBot: telegramBotConfig(env),
     supportChat: supportChatConfig(env),
     googleAds: googleAdsConfig(env, appUrl),
+    yandexDirect: yandexDirectConfig(env, appUrl),
     googleApiKey: env.GOOGLE_API_KEY?.trim() || null,
     storage: {
       endpoint: env.S3_ENDPOINT ?? "http://localhost:9000",

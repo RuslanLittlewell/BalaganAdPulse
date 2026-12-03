@@ -4,6 +4,9 @@ import { TEST_WORKERS, currentRunId, databaseUrlForWorker } from "./workers.js";
 
 config({ path: ".env.test", quiet: true });
 
+const PROVIDER_CREDENTIALS = ["GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET", "YANDEX_OAUTH_CLIENT_ID", "YANDEX_OAUTH_CLIENT_SECRET"];
+for (const name of PROVIDER_CREDENTIALS) process.env[name] = "";
+
 const poolId = process.env.VITEST_POOL_ID;
 if (!poolId) {
   throw new Error(

@@ -233,6 +233,18 @@
   backdrop-filter: blur(24px) saturate(1.5);
 }
 
+@utility table-sticky {
+  background-color: color-mix(in oklab, var(--muted) 50%, color-mix(in oklab, var(--card) 65%, var(--background)));
+}
+
+@utility table-sticky-hover {
+  background-color: color-mix(in oklab, var(--muted) 75%, color-mix(in oklab, var(--card) 65%, var(--background)));
+}
+
+@utility table-sticky-highlighted {
+  background-color: color-mix(in oklab, var(--primary) 32%, color-mix(in oklab, var(--card) 65%, var(--background)));
+}
+
 @utility modal-surface {
   background-color: var(--card);
 

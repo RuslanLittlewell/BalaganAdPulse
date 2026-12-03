@@ -60,6 +60,19 @@ export interface KpiOwner {
   campaignId: string | null;
 }
 
+const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
+
+export const isKpiMonth = (month: string) => MONTH.test(month);
+
+export function kpiMonthIn(now: Date, timeZone: string): string {
+  const part = (type: 'year' | 'month') =>
+    new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit' }).formatToParts(now)
+      .find((piece) => piece.type === type)!.value;
+  return `${part("year")}-${part("month")}`;
+}
+
+export const firstDayOf = (month: string) => new Date(`${month}-01T00:00:00.000Z`);
+
 export function normalizeAmount(amount: string): string {
   const [whole, fraction = ''] = amount.split('.');
   return `${BigInt(whole)}.${fraction.padEnd(4, '0')}`;

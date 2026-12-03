@@ -1,3 +1,4 @@
+import { config } from "#shared/infrastructure/config.js";
 import { prisma } from "#shared/infrastructure/prisma.js";
 import { createKpiRouter, createKpiUseCases } from "#modules/kpi/index.js";
 import { PrismaMetricRepository } from "#modules/campaigns/infrastructure/prisma-metric-repository.js";
@@ -34,6 +35,7 @@ export function wireReportsAndKpi(
     audit,
     unitOfWork,
     clock,
+    timeZone: config.taskTimeZone,
     events: kpiEvents,
   });
   return {

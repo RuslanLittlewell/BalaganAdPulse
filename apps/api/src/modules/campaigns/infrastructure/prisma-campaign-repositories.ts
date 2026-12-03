@@ -142,19 +142,31 @@ export class PrismaProjectReach implements ProjectReach {
     return project !== null;
   }
 
-  async listReachable(actor: ActorContext): Promise<ReachableProject[]> {
+  async listReachable(actor: ActorContext, kpiMonth: Date): Promise<ReachableProject[]> {
     const projects = await this.prisma.project.findMany({
       where: reachableProjects(actor),
       select: {
         id: true,
         kpiTracked: true,
-        kpis: {
-          select: { metric: true, target: true, name: true, value: true, enabled: true, resultType: true, channel: true, sourceAccountId: true },
-          orderBy: { position: "asc" },
+        kpiMonths: {
+          where: { month: { lte: kpiMonth } },
+          orderBy: { month: "desc" },
+          take: 1,
+          select: {
+            kpis: {
+              select: { metric: true, target: true, name: true, value: true, enabled: true, resultType: true, channel: true, sourceAccountId: true },
+              orderBy: { position: "asc" },
+            },
+          },
         },
       },
       orderBy: { position: "asc" },
     });
-    return projects.map((project) => ({ id: project.id, kpis: actor.role !== "PARTNER" && project.kpiTracked ? project.kpis.flatMap((kpi) => projectKpiOf(kpi) ?? []) : [] }));
+    return projects.map((project) => ({
+      id: project.id,
+      kpis: actor.role !== "PARTNER" && project.kpiTracked
+        ? (project.kpiMonths[0]?.kpis ?? []).flatMap((kpi) => projectKpiOf(kpi) ?? [])
+        : [],
+    }));
   }
 }

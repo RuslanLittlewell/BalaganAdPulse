@@ -2,7 +2,7 @@ import { Router, type Request } from 'express';
 import { AppError } from '#shared/domain/index.js';
 import type { KpiLevel } from '#modules/kpi/domain/kpi.js';
 import type { KpiUseCases } from '#modules/kpi/application/kpi-use-cases.js';
-import { kpiInputSchema, projectKpiListSchema } from './kpi-schemas.js';
+import { kpiInputSchema, projectKpiListSchema, projectKpiQuerySchema } from './kpi-schemas.js';
 
 export function createKpiRouter(kpis: KpiUseCases) {
   const router = Router();
@@ -22,7 +22,9 @@ export function createKpiRouter(kpis: KpiUseCases) {
     });
     router.delete(path, async (req, res) => { await kpis.clear(actor(req), levelOf(req)); res.status(204).end(); });
   }
-  router.get('/projects/:id/kpis', async (req, res) => { res.json(await kpis.listProject(actor(req), req.params.id)); });
+  router.get('/projects/:id/kpis', async (req, res) => {
+    res.json(await kpis.listProject(actor(req), req.params.id, projectKpiQuerySchema.parse(req.query).month));
+  });
   router.put('/projects/:id/kpis', async (req, res) => {
     res.json(await kpis.replaceProject(actor(req), req.params.id, projectKpiListSchema.parse(req.body)));
   });

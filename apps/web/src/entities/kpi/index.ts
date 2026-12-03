@@ -13,3 +13,7 @@ export {
 export type {
   KpiFigure, KpiFigures, KpiTypedFigure, KpiFormat, KpiMetricDefinition, KpiProgress, KpiState,
 } from "./model/progress.js";
+export {
+  hasMonthlyGoal, kpiZone, matchingKpi, monthlyGoal, pastKpiMonth, previousMonthRange,
+} from "./model/month.js";
+export type { KpiZone } from "./model/month.js";

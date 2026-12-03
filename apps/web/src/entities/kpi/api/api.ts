@@ -92,6 +92,7 @@ export const kpiApi = {
 const projectPathOf = (projectId: string) => `/projects/${encodeURIComponent(projectId)}/kpis`;
 
 export const projectKpisApi = {
-  read: (projectId: string, signal?: AbortSignal) => http.get<ProjectKpi[]>(projectPathOf(projectId), { signal }),
+  read: (projectId: string, month?: string, signal?: AbortSignal) =>
+    http.get<ProjectKpi[]>(month ? `${projectPathOf(projectId)}?month=${month}` : projectPathOf(projectId), { signal }),
   save: (projectId: string, body: ProjectKpiInput[]) => http.put<ProjectKpi[]>(projectPathOf(projectId), body),
 };

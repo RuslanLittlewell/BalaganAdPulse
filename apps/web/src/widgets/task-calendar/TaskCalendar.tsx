@@ -693,7 +693,7 @@ function CalendarTaskEvent({
         onOpen?.(task);
       }}
       className={cn(
-        "group rounded-lg border border-border glass-card text-left shadow-sm",
+        "group rounded-lg border border-border bg-card/50 text-left shadow-sm",
         "transition-[border-color,box-shadow] hover:border-border hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         draggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
         compact ? "relative h-full w-full" : floating ? "absolute z-10" : "relative",

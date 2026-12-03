@@ -1,10 +1,7 @@
 import { figuresOfAccount, type DateRange, type ProjectFigures } from "@/entities/campaign/index.js";
-import { kpiResult } from "@/entities/kpi/index.js";
+import { kpiResult, kpiZone } from "@/entities/kpi/index.js";
 
 export type ProjectTone = "none" | "danger" | "behind" | "met";
-
-const MET_FROM = 90;
-const BEHIND_FROM = 70;
 
 export function projectKpiPercent(figures: ProjectFigures | undefined, range: DateRange): number | null {
   const result = kpiResult(figures?.kpis, (account) => figuresOfAccount(figures, account).performance, range);
@@ -12,10 +9,7 @@ export function projectKpiPercent(figures: ProjectFigures | undefined, range: Da
 }
 
 export function toneOfPercent(percent: number | null): ProjectTone {
-  if (percent === null) return "none";
-  if (percent >= MET_FROM) return "met";
-  if (percent >= BEHIND_FROM) return "behind";
-  return "danger";
+  return kpiZone(percent) ?? "none";
 }
 
 export function projectTone(figures: ProjectFigures | undefined, range: DateRange): ProjectTone {

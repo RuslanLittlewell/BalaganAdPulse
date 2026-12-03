@@ -51,7 +51,7 @@ model Project {
   monthFigures         ProjectMonthFigure[]
   documents            ProjectDocument[]
   notifications        Notification[]
-  kpis                 ProjectKpi[]
+  kpiMonths            ProjectKpiMonth[]
   kpiMetMonth          DateTime?               @map("kpi_met_month") @db.Date
   kpiTracked           Boolean                 @default(true) @map("kpi_tracked")
   summaryTiles         SummaryTile[]           @default([]) @map("summary_tiles")

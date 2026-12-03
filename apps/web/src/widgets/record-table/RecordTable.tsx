@@ -46,7 +46,7 @@ export function RecordTable<T extends { id: string; name: string }>({ records, s
   const fields = refs.flatMap((ref) => { const field = schemaField(schema, ref); return field ? [field] : []; });
   return <div className="max-h-full min-h-0 min-w-0 flex-1 self-start overflow-auto rounded-lg border border-border">
     <table data-slot="table" className="w-full min-w-max caption-bottom text-left text-sm">
-      <TableHeader className="sticky top-0 z-20 [&_th]:backdrop-blur-xl">
+      <TableHeader className="sticky top-0 z-20 [&_th]:table-sticky">
         <TableRow className="bg-muted/50 hover:bg-muted/50">
           {fields.map((field, index) => (
             <TableHead key={field.ref} scope="col" aria-sort={ariaSort(sort, field.ref)} className={cn('h-[24.5px] whitespace-nowrap px-2 py-0', index === 0 && 'sticky left-0 z-10')}>

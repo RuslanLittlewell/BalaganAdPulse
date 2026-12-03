@@ -61,3 +61,17 @@ export async function seedCampaign(projectId: string, name = "A", channel: "META
   const position = await prisma.campaign.count({ where: { projectId } });
   return prisma.campaign.create({ data: { projectId, name, channel, position } });
 }
+
+export async function kpiList(projectId: string, month = "2000-01") {
+  const first = new Date(`${month}-01T00:00:00.000Z`);
+  await prisma.projectKpiMonth.upsert({
+    where: { projectId_month: { projectId, month: first } },
+    create: { projectId, month: first },
+    update: {},
+  });
+  return { projectId, month: first };
+}
+
+export async function backdateKpis(projectId: string, month = "2000-01") {
+  await prisma.projectKpiMonth.updateMany({ where: { projectId }, data: { month: new Date(`${month}-01T00:00:00.000Z`) } });
+}

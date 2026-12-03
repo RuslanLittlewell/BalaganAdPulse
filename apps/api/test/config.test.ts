@@ -126,6 +126,22 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ ...bot, GROQ_BASE_URL: "relay" })).toThrow(/GROQ_BASE_URL must be a URL/);
   });
 
+  describe("the support chat", () => {
+    it("needs both the bot token and the group id", () => {
+      expect(loadConfig({ JWT_SECRET: "s", SUPPORT_BOT_TOKEN: "t", SUPPORT_CHAT_ID: "-1006001428866" }).supportChat)
+        .toEqual({ botToken: "t", chatId: -1006001428866 });
+      expect(loadConfig({ JWT_SECRET: "s", SUPPORT_BOT_TOKEN: "t" }).supportChat).toBeNull();
+      expect(loadConfig({ JWT_SECRET: "s", SUPPORT_CHAT_ID: "-1006001428866" }).supportChat).toBeNull();
+      expect(loadConfig({ JWT_SECRET: "s" }).supportChat).toBeNull();
+    });
+
+    it("rejects a group id that is not a negative integer", () => {
+      for (const chatId of ["abc", "12345", "-1.5"]) {
+        expect(() => loadConfig({ JWT_SECRET: "s", SUPPORT_BOT_TOKEN: "t", SUPPORT_CHAT_ID: chatId })).toThrow(/SUPPORT_CHAT_ID/);
+      }
+    });
+  });
+
   describe("Google Ads", () => {
     const google = {
       JWT_SECRET: "s", APP_URL: "https://app.example.com/",

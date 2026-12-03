@@ -6,3 +6,12 @@ export type { Feedback, FeedbackSender, FeedbackTopic } from "./domain/feedback.
 export { createSupportRouter, FEEDBACK_PER_WINDOW, FEEDBACK_WINDOW_MS } from "./presentation/http/support-http.js";
 export type { SupportRouter } from "./presentation/http/support-http.js";
 export { supportComponents, supportDoc } from "./presentation/http/support-openapi.js";
+export { createSupportChat, CHAT_UNAVAILABLE } from "./application/chat-use-cases.js";
+export type { SupportChat, SendResult } from "./application/chat-use-cases.js";
+export { createOperatorUpdates } from "./application/operator-updates.js";
+export { createSupportFrames } from "./presentation/realtime/support-frames.js";
+export type { SupportConnection, SupportFrames } from "./presentation/realtime/support-frames.js";
+export type { ChatRepository, SupportGroup, SupportNotices, MemberLine, UnansweredMailbox } from "./application/chat-ports.js";
+export type { SupportEvent, ChatMessage, ConversationStatus, RefusalReason } from "./domain/chat.js";
+export { createChatWorker, CHAT_TICK_MS } from "./application/chat-worker.js";
+export type { ChatWorker } from "./application/chat-worker.js";

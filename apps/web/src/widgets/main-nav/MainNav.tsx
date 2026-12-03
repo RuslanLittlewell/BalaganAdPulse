@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { NavLink, useMatch } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { NavLink, useMatch, useSearchParams } from "react-router-dom";
 import {
   ArchiveIcon,
   ChartColumnIcon,
@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import type { OptionalModule } from "@adpulse/access-policy";
 import { t } from "@/shared/config/index.js";
-import { ROUTES } from "@/shared/lib/index.js";
+import { ROUTES, SUPPORT_CHAT_PARAM } from "@/shared/lib/index.js";
 import { useNavCollapse } from "@/features/nav-collapse/index.js";
 import { partnerSeesProjects, useAuth } from "@/features/auth/index.js";
 import { HelpFeedbackDialog } from "@/features/help-feedback/index.js";
@@ -91,8 +91,17 @@ export function MainNav() {
   const { collapsed } = useNavCollapse();
   const { role, modules, partner } = useAuth();
   const [helpOpen, setHelpOpen] = useState(false);
+  const [params, setParams] = useSearchParams();
   const firstSteps = useFirstSteps();
   const showFirstSteps = useFirstStepsDialog((state) => state.show);
+
+  useEffect(() => {
+    if (params.get(SUPPORT_CHAT_PARAM) !== "chat") return;
+    setHelpOpen(true);
+    const next = new URLSearchParams(params);
+    next.delete(SUPPORT_CHAT_PARAM);
+    setParams(next, { replace: true });
+  }, [params, setParams]);
 
   return (
     <>

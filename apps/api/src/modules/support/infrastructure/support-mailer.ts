@@ -1,5 +1,6 @@
 import type { MailMessage, MailTransport } from "#shared/infrastructure/mail.js";
 import type { SupportMailbox } from "../application/ports.js";
+import type { UnansweredConversation, UnansweredMailbox } from "../application/chat-ports.js";
 import { SCREENSHOT_EXTENSIONS, TOPIC_TITLES, type Feedback } from "../domain/feedback.js";
 
 const escapeHtml = (value: string) => value
@@ -63,7 +64,24 @@ export function feedbackMessage(to: string, feedback: Feedback): MailMessage {
   };
 }
 
-export class SupportMailer implements SupportMailbox {
+export function unansweredMessage(to: string, waiting: UnansweredConversation): MailMessage {
+  const { conversation, messages } = waiting;
+  const who = conversation.memberEmail ? `${conversation.memberName} <${conversation.memberEmail}>` : conversation.memberName;
+  const lines = messages.map((message) => `${message.createdAt.toISOString()}  ${message.text}`);
+  return {
+    to,
+    subject: `[Balagan BI] Чат без ответа · ${conversation.organization}`,
+    ...(conversation.memberEmail ? { replyTo: conversation.memberEmail } : {}),
+    text: [`Организация: ${conversation.organization}`, `Отправитель: ${who}`, `Роль: ${conversation.role}`, "", ...lines].join("\n"),
+    html: [
+      `<p><strong>Чат без ответа</strong> · ${escapeHtml(conversation.organization)}</p>`,
+      `<p>${escapeHtml(who)}, ${escapeHtml(conversation.role)}</p>`,
+      ...messages.map((message) => `<p style="white-space: pre-wrap">${escapeHtml(message.text)}</p>`),
+    ].join(""),
+  };
+}
+
+export class SupportMailer implements SupportMailbox, UnansweredMailbox {
   readonly available: boolean;
 
   constructor(
@@ -76,5 +94,10 @@ export class SupportMailer implements SupportMailbox {
   async deliver(feedback: Feedback): Promise<void> {
     if (!this.transport || !this.address) throw new Error("Support mail is not configured");
     await this.transport.send(feedbackMessage(this.address, feedback));
+  }
+
+  async notifyUnanswered(waiting: UnansweredConversation): Promise<void> {
+    if (!this.transport || !this.address) return;
+    await this.transport.send(unansweredMessage(this.address, waiting));
   }
 }

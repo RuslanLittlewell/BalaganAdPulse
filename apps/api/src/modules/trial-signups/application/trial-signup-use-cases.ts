@@ -22,7 +22,9 @@ export function createTrialSignupUseCases(dependencies: TrialSignupDependencies)
   return {
     request: async (input: RequestTrialInput): Promise<void> => {
       if (!dependencies.links.available) throw new AppError("unavailable", "Trial signup is not available");
-      if (await dependencies.emails.isRegistered(input.email)) return;
+      if (await dependencies.emails.isRegistered(input.email)) {
+        throw new AppError("conflict", "This email is already registered");
+      }
       const token = dependencies.tokens.generate();
       const passwordHash = await dependencies.passwords.hash(input.password);
       await dependencies.unitOfWork.run((context) =>

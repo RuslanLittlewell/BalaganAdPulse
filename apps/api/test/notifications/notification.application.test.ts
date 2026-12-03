@@ -62,6 +62,7 @@ function fixture(options: {
       unreadCount: async () => 0,
       markRead: async (recipientId, id) => recipientId === "anna" && id === "mine",
       markAllRead: async () => {},
+      markKindRead: async () => {},
     },
     recipients: {
       staffReaching: async () => options.staff ?? ["anna", "boris", "vera"],
@@ -126,6 +127,27 @@ describe("forwarding notifications", () => {
     await useCases.projectCreated({ id: "p1" }, anna);
 
     expect(forwarded).toEqual([]);
+  });
+});
+
+describe("a reply from support", () => {
+  it("is told to the member as one notification of its own kind", async () => {
+    const { useCases, created } = fixture();
+
+    await useCases.supportReplied("boris");
+
+    expect(created).toEqual([
+      { recipientId: "boris", kind: "SUPPORT_REPLY", projectId: null, taskId: null, documentId: null, actorId: null },
+    ]);
+  });
+
+  it("adds no second notification while one is unread", async () => {
+    const { useCases, created, refreshed } = fixture({ unread: ["boris"] });
+
+    await useCases.supportReplied("boris");
+
+    expect(created).toEqual([]);
+    expect(refreshed).toHaveLength(1);
   });
 });
 

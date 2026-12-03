@@ -16,6 +16,7 @@ export interface RealtimeTransportDependencies {
   readonly registry: ConnectionRegistry;
   readonly authenticate: (accessToken: string) => Promise<SessionPrincipal>;
   readonly greet?: (connection: Connection) => void;
+  readonly receive?: (connection: Connection, frame: unknown) => void;
   readonly appOrigin?: string | null;
 }
 
@@ -65,6 +66,13 @@ export function attachRealtime(dependencies: RealtimeTransportDependencies) {
             },
           };
           const handle = dependencies.registry.add(connection);
+          client.on("message", (data, isBinary) => {
+            if (isBinary || !dependencies.receive) return;
+            try {
+              dependencies.receive(connection, JSON.parse(data.toString()));
+            } catch {
+            }
+          });
           client.on("close", () => handle.remove());
           client.on("error", () => handle.remove());
           client.send(JSON.stringify({ kind: "ready" }));

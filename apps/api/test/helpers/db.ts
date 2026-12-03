@@ -19,6 +19,8 @@ export async function resetDb(): Promise<void> {
   assertTestDatabase();
   await prisma.bitrix24Connection.deleteMany();
   await prisma.notification.deleteMany();
+  await prisma.supportMessage.deleteMany();
+  await prisma.supportConversation.deleteMany();
   await prisma.lead.deleteMany();
   await prisma.leadColumn.deleteMany();
   await prisma.metaLead.deleteMany();

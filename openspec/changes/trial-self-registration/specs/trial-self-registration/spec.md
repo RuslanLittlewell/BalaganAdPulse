@@ -20,11 +20,11 @@ The web app SHALL serve `/trial` to visitors without a session. The page SHALL a
 - **WHEN** a signed-in member opens `/trial`
 - **THEN** they are taken into the app
 
-### Requirement: A signup request is accepted without revealing accounts
+### Requirement: A signup request is refused when the email is taken
 
-`POST /api/trial-signups` SHALL take an organization name, a name, an email and a password of at least 8 characters, and SHALL answer 202 whether or not an account already uses the email. When no account uses the email, it SHALL mail that address a confirmation link. When an account does, it SHALL send no confirmation link. It SHALL create no organization and no account. A malformed body SHALL answer 400. The request SHALL be limited in rate like signing in, and at most three requests for one email address SHALL be accepted in an hour; further ones SHALL answer 429 whether or not an account uses the address.
+`POST /api/trial-signups` SHALL take an organization name, a name, an email and a password of at least 8 characters, and SHALL answer 409 when an account already uses the email, sending no link and storing nothing. When no account uses the email, it SHALL answer 202 and mail that address a confirmation link. It SHALL create no organization and no account. A malformed body SHALL answer 400. The request SHALL be limited in rate like signing in, and at most three requests for one email address SHALL be accepted in an hour; further ones SHALL answer 429 whether or not an account uses the address.
 
-The page SHALL then say that a link has been sent to the address and offer a way back to sign-in.
+The page SHALL show the confirmation notice only after a 202. After a 409 it SHALL stay on the form, say under the email field that the address is already registered, and offer sign-in and password recovery.
 
 #### Scenario: A new email
 - **WHEN** a visitor sends a valid request with an email no account uses
@@ -32,7 +32,7 @@ The page SHALL then say that a link has been sent to the address and offer a way
 
 #### Scenario: A registered email
 - **WHEN** a visitor sends a valid request with the email of an existing account
-- **THEN** the API responds 202, the same as for a new one, and no confirmation email is sent
+- **THEN** the API responds 409, sends no confirmation email and stores nothing, and the page stays on the form with a message under the email field
 
 #### Scenario: Invalid body
 - **WHEN** the request has an empty organization name, a malformed email or a password shorter than 8 characters

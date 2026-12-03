@@ -38,6 +38,7 @@ export function createSupportUseCases(dependencies: SupportDependencies) {
     contacts: () => ({
       email: dependencies.mailbox.address,
       feedback: dependencies.mailbox.available,
+      chat: dependencies.chatAvailable?.() ?? false,
     }),
 
     sendFeedback: async (actor: ActorContext, input: FeedbackInput): Promise<void> => {

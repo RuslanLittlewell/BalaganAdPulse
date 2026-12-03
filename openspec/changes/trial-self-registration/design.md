@@ -25,7 +25,7 @@ Organizations are created only by the platform administrator through `platform` 
 
 **Redemption is one unit of work.** It deletes the pending row, creates the organization with the platform's slug and `trialEndsAtFrom` rules, creates the user and the `ADMIN` membership. The platform's organization creation is split so the organization insert can run in a caller's transaction without issuing a first-admin invitation. Alternative: create the organization, then an invitation, then redeem it. Rejected as three writes to express one.
 
-**The same answer for new and registered emails.** The request answers 202 either way and mails only when the email is free, matching password recovery. The cost is that a visitor who already has an account gets no hint in the page; the page text says "if the address is free" for that reason. The email is re-checked at redemption, where a taken address makes the link fail like any other dead link.
+**A registered email is refused with 409.** The visitor is told at once that the address is taken, before the confirmation notice appears, as the invitation registration already does. The cost is that the endpoint reveals whether an address has an account; the rate limits per client and per address bound how far it can be probed. The email is re-checked at redemption, where a taken address makes the link fail like any other dead link.
 
 **Links last 24 hours.** Longer than a reset link because a visitor may open the mail the next morning. Token generation and hashing reuse the identity token adapter, with the expiry set per use.
 

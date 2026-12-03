@@ -129,6 +129,27 @@ describe("stored notifications", () => {
     expect((await repository.latest(anna, 50)).find((n) => n.id === second!.id)?.readAt).toEqual(at);
   });
 
+  it("show a support reply that belongs to no project, and mark only that kind read", async () => {
+    const anna = await membershipOf("Анна");
+    const guest = await membershipOf("Гость", { role: "GUEST" });
+    const [reply, other] = await repository.createMany([
+      { recipientId: anna, kind: "SUPPORT_REPLY", projectId: null, taskId: null, documentId: null, actorId: null },
+      { recipientId: anna, kind: "PROJECT_CREATED", projectId, taskId: null, documentId: null, actorId: null },
+    ]);
+    const [forGuest] = await repository.createMany([
+      { recipientId: guest, kind: "SUPPORT_REPLY", projectId: null, taskId: null, documentId: null, actorId: null },
+    ]);
+
+    expect(await repository.visible(anna, reply!.id)).toMatchObject({ kind: "SUPPORT_REPLY", project: null });
+    expect(await repository.visible(guest, forGuest!.id)).toMatchObject({ kind: "SUPPORT_REPLY" });
+
+    await repository.markKindRead(anna, "SUPPORT_REPLY", new Date("2026-12-04T10:00:00Z"));
+
+    expect((await repository.visible(anna, reply!.id))?.readAt).not.toBeNull();
+    expect((await repository.visible(anna, other!.id))?.readAt).toBeNull();
+    expect((await repository.visible(guest, forGuest!.id))?.readAt).toBeNull();
+  });
+
   it("go with their task and keep going without their actor", async () => {
     const anna = await signInAs("Анна");
     const boris = await membershipOf("Борис");

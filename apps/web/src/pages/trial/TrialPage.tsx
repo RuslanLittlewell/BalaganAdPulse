@@ -20,8 +20,8 @@ interface TrialValues {
 
 export function TrialPage() {
   const { raise } = useAlerts();
-  const [sent, setSent] = useState(false);
-  const { register, handleSubmit, getValues, formState: { errors, isSubmitting } } = useForm<TrialValues>({
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const { register, handleSubmit, getValues, setError, formState: { errors, isSubmitting } } = useForm<TrialValues>({
     defaultValues: { organizationName: "", name: "", telegram: "", email: "", password: "", confirmation: "" },
   });
 
@@ -36,8 +36,12 @@ export function TrialPage() {
         email: email.trim(),
         password,
       });
-      setSent(true);
+      setSentTo(email.trim());
     } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        setError("email", { type: "taken", message: t("auth.email.taken") });
+        return;
+      }
       raise(error instanceof ApiError && error.status === 503
         ? t("trial.unavailable")
         : t("state.error.title"));
@@ -46,10 +50,12 @@ export function TrialPage() {
 
   return (
     <CenteredPanel title={t("trial.title")}>
-      {sent ? (
+      {sentTo != null ? (
         <div className="flex flex-col gap-3">
-          <p role="status" className="text-sm text-muted-foreground">{t("trial.sent")}</p>
-          <Link to="/login" className={BACK_LINK}>{t("auth.backToLogin")}</Link>
+          <p role="status" className="text-sm text-muted-foreground">{t("trial.sent").replace("{email}", sentTo)}</p>
+          <Button asChild className="h-9">
+            <Link to="/login">{t("auth.backToLogin")}</Link>
+          </Button>
         </div>
       ) : (
         <form className="flex flex-col gap-3" onSubmit={(event) => void submit(event)} noValidate>

@@ -10,6 +10,8 @@ export const ROUTES = {
   organizations: "/organizations",
 } as const;
 
+export const SUPPORT_CHAT_PARAM = "help";
+
 export function sharePath(token: string, campaignId?: string): string {
   const base = `/share/${encodeURIComponent(token)}`;
   return campaignId ? `${base}/campaigns/${campaignId}` : base;

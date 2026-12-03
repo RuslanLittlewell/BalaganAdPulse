@@ -1,12 +1,10 @@
-import type { BotApi, BotUpdate } from "#modules/telegram-bot/application/bot-api.js";
-
 export const POLL_TIMEOUT_SECONDS = 25;
 export const RETRY_INITIAL_MS = 1_000;
 export const RETRY_MAX_MS = 60_000;
 
-export interface UpdatePollerDependencies {
-  readonly api: Pick<BotApi, "getUpdates">;
-  readonly handle: (update: BotUpdate) => Promise<void>;
+export interface UpdatePollerDependencies<Update extends { readonly id: number }> {
+  readonly api: { getUpdates(offset: number | null, timeoutSeconds: number, signal: AbortSignal): Promise<Update[]> };
+  readonly handle: (update: Update) => Promise<void>;
   readonly prepare?: () => Promise<void>;
   readonly pause?: (ms: number, signal: AbortSignal) => Promise<void>;
   readonly log?: (message: string) => void;
@@ -21,14 +19,14 @@ function pauseFor(ms: number, signal: AbortSignal): Promise<void> {
 
 const reason = (error: unknown) => error instanceof Error ? error.message : String(error);
 
-export function createUpdatePoller(d: UpdatePollerDependencies) {
+export function createUpdatePoller<Update extends { readonly id: number }>(d: UpdatePollerDependencies<Update>) {
   const pause = d.pause ?? pauseFor;
   const log = d.log ?? ((message: string) => console.error(message));
   const inFlight = new Set<Promise<void>>();
   let controller: AbortController | null = null;
   let loop: Promise<void> | null = null;
 
-  const dispatch = (update: BotUpdate) => {
+  const dispatch = (update: Update) => {
     const work = d.handle(update)
       .catch((error: unknown) => log(`Telegram update ${update.id} failed: ${reason(error)}`))
       .finally(() => { inFlight.delete(work); });

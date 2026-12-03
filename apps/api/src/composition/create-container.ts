@@ -25,7 +25,7 @@ import { wireLeads } from "./wiring/leads.js";
 import { wireMembersAndPresence } from "./wiring/members-presence.js";
 import { wireNotifications } from "./wiring/notifications.js";
 import { wirePlatform } from "./wiring/platform.js";
-import { wireSupport } from "./wiring/support.js";
+import { wireSupport, type SupportPoller } from "./wiring/support.js";
 import { wireOnboarding } from "./wiring/onboarding.js";
 import { wireReportsAndKpi } from "./wiring/reports-kpi.js";
 import { wireSummaryTiles } from "./wiring/summary-tiles.js";
@@ -102,6 +102,9 @@ export interface ApiContainer {
   readonly doneArchiveWorker: DoneArchiveWorker;
   readonly telegramRouter: Router;
   readonly telegramPoller: TelegramPoller;
+  readonly supportPoller: SupportPoller;
+  readonly supportWorker: SupportPoller;
+  readonly receiveFrame: (connection: Connection, frame: unknown) => void;
   readonly connections: ConnectionRegistry;
   readonly presence: PresenceRegistry;
   readonly presenceTouch: RequestHandler;
@@ -153,7 +156,7 @@ export function createContainer(): ApiContainer {
     openAccount: identity.openAccount,
     openTrialOrganization: platform.openTrialOrganization,
   });
-  const support = wireSupport(kernel);
+  const support = wireSupport(kernel, { notices: notices.supportNotices, actors: people.members });
   const onboarding = wireOnboarding(kernel, { telegram: telegram.telegramLinks });
 
   return {
@@ -161,6 +164,9 @@ export function createContainer(): ApiContainer {
     requestContext,
     trialGuard: createTrialGuard(kernel.tariffs),
     supportRouter: support.supportRouter,
+    supportPoller: support.supportPoller,
+    supportWorker: support.supportWorker,
+    receiveFrame: support.receiveFrame,
     onboardingRouter: onboarding.onboardingRouter,
     auditRouter: createAuditRouter(kernel.auditReader),
     connections: kernel.connections,

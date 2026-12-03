@@ -83,6 +83,7 @@ model Membership {
   partnerCampaigns   PartnerCampaign[]
   clientAccount      ClientAccount?
   auditEvents        AuditEvent[]
+  supportConversation SupportConversation? @relation("SupportConversationMember")
 
   projectGroups     ProjectGroup[]
   projectPlacements ProjectPlacement[]

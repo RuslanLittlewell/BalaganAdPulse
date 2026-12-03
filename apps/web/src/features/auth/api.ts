@@ -26,7 +26,7 @@ export interface RegisterBody extends Partial<ClientRegistrationBody> {
   password: string;
   inviteCode: string;
   phone?: string | null;
-  telegram?: string | null;
+  telegram: string;
 }
 
 export interface LoginBody {
@@ -89,7 +89,9 @@ export const authApi = {
   login: (body: LoginBody) => http.post<SignInAnswer>("/auth/login", body, UNAUTHENTICATED),
   completeTwoFactor: (challenge: string, code: string) =>
     http.post<TokenPair>("/auth/two-factor", { challenge, code }, UNAUTHENTICATED),
-  register: (body: RegisterBody) => http.post<TokenPair>("/auth/register", body, UNAUTHENTICATED),
+  register: (body: RegisterBody) => http.post<void>("/auth/register", body, UNAUTHENTICATED),
+  confirmRegistration: (token: string) =>
+    http.post<TokenPair>(`/auth/register/confirm/${encodeURIComponent(token)}`, {}, UNAUTHENTICATED),
   logout: () => http.post<void>("/auth/logout", {}, UNAUTHENTICATED),
   resetPassword: (token: string, password: string) =>
     http.post<SignInAnswer>(`/auth/password-reset/${encodeURIComponent(token)}`, { password }, UNAUTHENTICATED),
@@ -116,6 +118,7 @@ export const passwordResetApi = {
 export interface TrialSignupBody {
   organizationName: string;
   name: string;
+  telegram: string;
   email: string;
   password: string;
 }

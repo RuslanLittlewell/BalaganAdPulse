@@ -6,6 +6,7 @@ import { resetDb } from "../helpers/db.js";
 import { createInvite, signInAs } from "../helpers/auth.js";
 import { resetIdentityRateLimits } from "../../src/modules/identity/presentation/http/identity-http.js";
 import { TokenAdapter } from "../../src/modules/identity/infrastructure/token-adapter.js";
+import { registerAccount } from "../helpers/registration.js";
 
 const app = createApp();
 const body = {
@@ -23,7 +24,7 @@ afterAll(async () => { await prisma.$disconnect(); });
 
 describe("Auth API", () => {
   it("POST /api/auth/register creates an account (201)", async () => {
-    const res = await request(app).post("/api/auth/register").send(body);
+    const res = await registerAccount(app, body);
     expect(res.status).toBe(201);
     expect(res.body.accessToken).toBeTruthy();
     expect(res.body.refreshToken).toBeTruthy();
@@ -33,42 +34,38 @@ describe("Auth API", () => {
   });
 
   it("POST /api/auth/register with a wrong code -> 403", async () => {
-    const res = await request(app).post("/api/auth/register")
-      .send({ ...body, inviteCode: "nope" });
+    const res = await registerAccount(app, { ...body, inviteCode: "nope" });
     expect(res.status).toBe(403);
     expect(res.body.error.message).toBe("Invalid invite code");
   });
 
   it("POST /api/auth/register with no code at all -> 400", async () => {
     const { inviteCode: _omitted, ...withoutCode } = body;
-    const res = await request(app).post("/api/auth/register").send(withoutCode);
+    const res = await registerAccount(app, withoutCode);
 
     expect(res.status).toBe(400);
     expect(await prisma.user.count({ where: { email: body.email } })).toBe(0);
   });
 
   it("POST /api/auth/register with an empty code -> 400", async () => {
-    const res = await request(app).post("/api/auth/register")
-      .send({ ...body, inviteCode: "" });
+    const res = await registerAccount(app, { ...body, inviteCode: "" });
 
     expect(res.status).toBe(400);
   });
 
   it("POST /api/auth/register with a short password -> 400", async () => {
-    const res = await request(app).post("/api/auth/register")
-      .send({ ...body, password: "short" });
+    const res = await registerAccount(app, { ...body, password: "short" });
     expect(res.status).toBe(400);
   });
 
   it("POST /api/auth/register twice -> 409", async () => {
-    await request(app).post("/api/auth/register").send(body);
-    const res = await request(app).post("/api/auth/register")
-      .send({ ...body, inviteCode: "invite-second" });
+    await registerAccount(app, body);
+    const res = await registerAccount(app, { ...body, inviteCode: "invite-second" });
     expect(res.status).toBe(409);
   });
 
   it("POST /api/auth/login returns a pair (200)", async () => {
-    await request(app).post("/api/auth/register").send(body);
+    await registerAccount(app, body);
     const res = await request(app).post("/api/auth/login")
       .send({ login: body.email, password: body.password });
     expect(res.status).toBe(200);
@@ -76,7 +73,7 @@ describe("Auth API", () => {
   });
 
   it("POST /api/auth/login with a wrong password -> 401", async () => {
-    await request(app).post("/api/auth/register").send(body);
+    await registerAccount(app, body);
     const res = await request(app).post("/api/auth/login")
       .send({ login: body.email, password: "wrongwrongwrong" });
     expect(res.status).toBe(401);
@@ -91,7 +88,7 @@ describe("Auth API", () => {
   });
 
   it("POST /api/auth/refresh returns only an access token (200)", async () => {
-    const created = await request(app).post("/api/auth/register").send(body);
+    const created = await registerAccount(app, body);
     const res = await request(app).post("/api/auth/refresh")
       .send({ refreshToken: created.body.refreshToken });
     expect(res.status).toBe(200);
@@ -106,7 +103,7 @@ describe("Auth API", () => {
   });
 
   it("POST /api/auth/refresh rejects an expired persisted token", async () => {
-    const created = await request(app).post("/api/auth/register").send(body);
+    const created = await registerAccount(app, body);
     await prisma.refreshToken.update({
       where: { tokenHash: new TokenAdapter().hashRefresh(created.body.refreshToken) },
       data: { expiresAt: new Date(0) },
@@ -118,7 +115,7 @@ describe("Auth API", () => {
   });
 
   it("POST /api/auth/logout revokes the token (204)", async () => {
-    const created = await request(app).post("/api/auth/register").send(body);
+    const created = await registerAccount(app, body);
     const res = await request(app).post("/api/auth/logout")
       .send({ refreshToken: created.body.refreshToken });
     expect(res.status).toBe(204);
@@ -137,7 +134,7 @@ describe("Auth API", () => {
 
   it("authenticates, refreshes and logs out through cookies", async () => {
     const browser = request.agent(app);
-    await browser.post("/api/auth/register").send(body).expect(201);
+    await registerAccount(browser, body).expect(201);
 
     await browser.get("/api/auth/me").expect(200);
     await browser.post("/api/auth/refresh").send({}).expect(200);
@@ -152,24 +149,30 @@ describe("Auth API", () => {
 
 describe("a person's own contact details", () => {
   it("stores a phone and a telegram given at registration", async () => {
-    const res = await request(app).post("/api/auth/register")
-      .send({ ...body, phone: "+375291112233", telegram: "@buyer" });
+    const res = await registerAccount(app, { ...body, phone: "+375291112233", telegram: "@buyer" });
 
     expect(res.status).toBe(201);
     const user = await prisma.user.findFirstOrThrow({ where: { email: body.email } });
-    expect(user).toMatchObject({ phone: "+375291112233", telegram: "@buyer" });
+    expect(user).toMatchObject({ phone: "+375291112233", telegram: "buyer" });
   });
 
-  it("creates the account without them", async () => {
-    const res = await request(app).post("/api/auth/register").send(body);
+  it("creates the account without a phone", async () => {
+    const res = await registerAccount(app, body);
 
     expect(res.status).toBe(201);
     const user = await prisma.user.findFirstOrThrow({ where: { email: body.email } });
-    expect(user).toMatchObject({ phone: null, telegram: null });
+    expect(user).toMatchObject({ phone: null, telegram: "tester" });
+  });
+
+  it("refuses a registration without a telegram handle and stores nothing", async () => {
+    const res = await request(app).post("/api/auth/register").send(body);
+
+    expect(res.status).toBe(400);
+    expect(await prisma.pendingRegistration.count()).toBe(0);
   });
 
   it("changes them through the profile, and reads them back", async () => {
-    const registered = await request(app).post("/api/auth/register").send(body);
+    const registered = await registerAccount(app, body);
     const auth = { Authorization: `Bearer ${registered.body.accessToken}` };
 
     const updated = await request(app).patch("/api/user/profile").set(auth)
@@ -181,8 +184,7 @@ describe("a person's own contact details", () => {
   });
 
   it("leaves them alone when the update does not mention them", async () => {
-    const registered = await request(app).post("/api/auth/register")
-      .send({ ...body, phone: "+375291112233" });
+    const registered = await registerAccount(app, { ...body, phone: "+375291112233" });
     const auth = { Authorization: `Bearer ${registered.body.accessToken}` };
 
     await request(app).patch("/api/user/profile").set(auth).send({ name: "Другое имя" });
@@ -192,8 +194,7 @@ describe("a person's own contact details", () => {
   });
 
   it("is not something an admin can change on somebody else", async () => {
-    const registered = await request(app).post("/api/auth/register")
-      .send({ ...body, phone: "+375291112233" });
+    const registered = await registerAccount(app, { ...body, phone: "+375291112233" });
     const user = await prisma.user.findFirstOrThrow({ where: { email: body.email } });
     const membership = await prisma.membership.findFirstOrThrow({ where: { userId: user.id } });
     expect(registered.status).toBe(201);

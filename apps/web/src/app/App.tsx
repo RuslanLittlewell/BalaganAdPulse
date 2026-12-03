@@ -7,7 +7,7 @@ import { ArchivePage } from "@/pages/archive/index.js";
 import { ProjectsPage } from "@/pages/projects/index.js";
 import { ReportsPage } from "@/pages/reports/index.js";
 import { LoginPage } from "@/pages/login/index.js";
-import { RegistrationPage } from "@/pages/registration/index.js";
+import { RegistrationConfirmPage, RegistrationPage } from "@/pages/registration/index.js";
 import { TrialConfirmPage, TrialPage } from "@/pages/trial/index.js";
 import { TrialEndedToast } from "@/features/tariff-status/index.js";
 import { RequestResetPage, ResetPasswordPage } from "@/pages/password-reset/index.js";
@@ -131,6 +131,7 @@ function SignedInApp() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<Navigate to="/login" replace />} />
+        <Route path="/registration/confirm/:token" element={<RegistrationConfirmPage />} />
         <Route path="/registration/:code" element={<RegistrationPage />} />
         <Route path="/regustration/:code" element={<MisspeltRegistration />} />
         <Route path="/trial" element={<TrialPage />} />

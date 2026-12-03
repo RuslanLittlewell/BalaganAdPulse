@@ -36,6 +36,7 @@ interface AuthValue {
   register: (body: RegisterBody) => Promise<void>;
   resetPassword: (token: string, password: string) => Promise<SignInOutcome>;
   confirmTrial: (token: string) => Promise<void>;
+  confirmRegistration: (token: string) => Promise<void>;
   logout: () => Promise<void>;
   updateProfile: (body: UpdateProfileBody) => Promise<void>;
   loadProfile: () => Promise<UserProfile>;
@@ -159,10 +160,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       queryClient.clear();
       await loadSession();
     },
-    register: async (body) => {
+    register: async (body) => { await authApi.register(body); },
+    confirmRegistration: async (token) => {
       invalidateSession();
       const current = generation.current;
-      const tokens = await authApi.register(body);
+      const tokens = await authApi.confirmRegistration(token);
       if (current !== generation.current) return;
       writeTokens(tokens);
       queryClient.clear();
@@ -234,6 +236,7 @@ export function SharedAuthProvider({ modules, children }: { modules: ModuleKey[]
     register: signedOut,
     resetPassword: signedOut,
     confirmTrial: signedOut,
+    confirmRegistration: signedOut,
     logout: signedOut,
     updateProfile: signedOut,
     loadProfile: signedOut,

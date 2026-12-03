@@ -5,6 +5,7 @@ import { prisma } from "../../src/shared/infrastructure/prisma.js";
 import { resetDb } from "../helpers/db.js";
 import { createInvite } from "../helpers/auth.js";
 import { resetIdentityRateLimits } from "../../src/modules/identity/presentation/http/identity-http.js";
+import { registerAccount } from "../helpers/registration.js";
 
 const app = createApp();
 
@@ -13,7 +14,7 @@ const account = { name: "Newcomer", email: "newcomer@acme.com", password: "hunte
 const REFUSED = { status: 403, message: "Invalid invite code" };
 
 function register(body: Record<string, unknown>) {
-  return request(app).post("/api/auth/register").send(body);
+  return registerAccount(app, body);
 }
 
 beforeEach(async () => { await resetDb(); resetIdentityRateLimits(); });

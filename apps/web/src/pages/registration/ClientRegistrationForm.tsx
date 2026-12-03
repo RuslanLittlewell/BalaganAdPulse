@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Step, Stepper, TextField } from "@/shared/ui/index.js";
-import { ApiError, isEmail } from "@/shared/lib/index.js";
+import { ApiError, hasTelegramHandle, isEmail } from "@/shared/lib/index.js";
 import { t } from "@/shared/config/index.js";
 import { useAuth } from "@/features/auth/index.js";
 import { AvatarStep, NO_AVATAR, type ChosenAvatar } from "./AvatarStep.js";
 import { KnownEmail } from "./KnownEmail.js";
-import { MIN_PASSWORD, optional, saveChosenAvatar } from "./registration.js";
+import { RegistrationSent } from "./RegistrationSent.js";
+import { MIN_PASSWORD, optional, stashAvatar } from "./registration.js";
 
 interface AccountValues {
   name: string;
@@ -32,7 +33,8 @@ export function ClientRegistrationForm({
   code,
   knownEmail = null,
 }: ClientRegistrationFormProps) {
-  const { register: join, saveAvatar, logout } = useAuth();
+  const { register: join } = useAuth();
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [avatar, setAvatar] = useState<ChosenAvatar>(NO_AVATAR);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -67,12 +69,12 @@ export function ClientRegistrationForm({
         password: contact.password,
         inviteCode: code,
         phone: optional(contact.phone),
-        telegram: optional(contact.telegram),
+        telegram: contact.telegram.trim(),
         client: {
           name: contact.name.trim(),
           organization: optional(contact.organization),
           phone: optional(contact.phone),
-          telegram: optional(contact.telegram),
+          telegram: contact.telegram.trim(),
           website: optional(contact.website),
           email,
         },
@@ -80,9 +82,9 @@ export function ClientRegistrationForm({
           name: values.projectName.trim(),
         },
       });
-      await saveChosenAvatar(avatar, saveAvatar);
-      await logout();
-      return true;
+      await stashAvatar(email, avatar);
+      setSentTo(email);
+      return false;
     } catch (error) {
       setFailure(
         error instanceof ApiError ? error.message : t("state.error.title"),
@@ -90,6 +92,8 @@ export function ClientRegistrationForm({
       return false;
     }
   }
+
+  if (sentTo != null) return <RegistrationSent email={sentTo} />;
 
   return (
     <div className="flex flex-col gap-3">
@@ -189,7 +193,8 @@ export function ClientRegistrationForm({
               />
               <TextField
                 label={t("contacts.telegram")}
-                {...account.register("telegram")}
+                error={account.formState.errors.telegram?.message}
+                {...account.register("telegram", { validate: (value) => hasTelegramHandle(value) || t("contacts.telegram.required") })}
               />
               <TextField
                 label={t("contacts.website")}

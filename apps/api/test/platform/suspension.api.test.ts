@@ -9,6 +9,7 @@ import { createConnectionRegistry, createTaskEventDelivery } from "../../src/mod
 import { taskMoved, type TaskRecord } from "../../src/modules/tasks/index.js";
 import { resetDb, seedProject } from "../helpers/db.js";
 import { createInvite, currentOrg, signInAs, signInAsOutsider, signInAsPlatformAdmin } from "../helpers/auth.js";
+import { registerAccount } from "../helpers/registration.js";
 
 const app = createApp();
 
@@ -101,7 +102,7 @@ describe("a suspended organization", () => {
     await setStatus("SUSPENDED");
 
     expect((await request(app).get("/api/registration/suspended")).status).toBe(404);
-    const res = await request(app).post("/api/auth/register").send({
+    const res = await registerAccount(app, {
       name: "Newcomer", email: "newcomer@acme.com", password: "hunter2hunter2", inviteCode: "suspended",
     });
 

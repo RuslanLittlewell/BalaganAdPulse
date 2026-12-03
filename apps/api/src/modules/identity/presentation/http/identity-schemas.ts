@@ -6,6 +6,8 @@ const email = z.string().trim().toLowerCase().pipe(z.email("invalid email"));
 const bounded = (limit: number) => z.string().trim().min(1).max(limit, atMost(limit)).nullable().optional();
 const optionalText = bounded(DETAIL_LIMIT);
 const handle = bounded(HANDLE_LIMIT);
+const requiredHandle = z.string().trim().min(1, "telegram is required").max(HANDLE_LIMIT, atMost(HANDLE_LIMIT))
+  .transform((value) => value.replace(/^@+/, "")).pipe(z.string().min(1, "telegram is required"));
 const name = z.string().trim().min(1, "name is required").max(NAME_LIMIT, `name ${atMost(NAME_LIMIT)}`);
 
 export const registerSchema = z.object({
@@ -13,14 +15,14 @@ export const registerSchema = z.object({
   password: z.string().min(8, "password must be at least 8 characters"),
   inviteCode: z.string().min(1, "inviteCode is required"),
   phone: handle,
-  telegram: handle,
+  telegram: requiredHandle,
   client: z.object({
     name: z.string().trim().min(1, "client name is required").max(DETAIL_LIMIT, `client name ${atMost(DETAIL_LIMIT)}`),
     fullName: optionalText,
     organization: optionalText,
     unp: optionalText,
     phone: handle,
-    telegram: handle,
+    telegram: requiredHandle,
     email: optionalText,
     website: optionalText,
   }).optional(),

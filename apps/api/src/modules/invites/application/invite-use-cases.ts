@@ -175,6 +175,18 @@ export function createInviteUseCases(dependencies: InviteDependencies) {
         return { registrationType: invite.registrationType, email: invite.email };
       }),
 
+    check: async (code: string, email: string): Promise<void> =>
+      dependencies.unitOfWork.run(async (context) => {
+        const invite = await dependencies.invites.findByCode(context, code);
+        if (!isRedeemable(invite, email, dependencies.clock.now())) throw new AppError("forbidden", INVALID_INVITE);
+        if (!(await dependencies.organizations.isActive(invite.orgId))) {
+          throw new AppError("forbidden", INVALID_INVITE);
+        }
+        if (invite.registrationType === "PARTNER" && invite.campaignIds.length === 0) {
+          throw new AppError("forbidden", INVALID_INVITE);
+        }
+      }),
+
     revoke: async (actor: ActorContext, id: string): Promise<void> => {
       assertCan(actor, "delete");
       const invite = await dependencies.invites.findInOrg(actor.orgId, id);

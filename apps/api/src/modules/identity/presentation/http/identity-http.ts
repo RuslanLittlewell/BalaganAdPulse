@@ -16,6 +16,11 @@ function userId(req: Request): string {
   return req.principal.id;
 }
 
+function emailOf(req: Request): string {
+  const email = (req.body as { email?: unknown } | undefined)?.email;
+  return typeof email === "string" ? email.trim().toLowerCase() : "";
+}
+
 function handle(action: (req: Request, res: Response) => Promise<void>) {
   return (req: Request, res: Response, next: NextFunction) => { action(req, res).catch(next); };
 }
@@ -38,14 +43,24 @@ export function createIdentityHttpRouters(
 ) {
   const credentialLimit = createRateLimit({ windowMs: 900_000, limit: 10 });
   const sessionLimit = createRateLimit({ windowMs: 900_000, limit: 60 });
-  resets.add(() => { credentialLimit.reset(); sessionLimit.reset(); });
+  const confirmLimit = createRateLimit({ windowMs: 900_000, limit: 30 });
+  const perEmail = createRateLimit({ windowMs: 3_600_000, limit: 3, keyOf: emailOf });
+  resets.add(() => { credentialLimit.reset(); sessionLimit.reset(); confirmLimit.reset(); perEmail.reset(); });
   const authRouter = Router();
-  authRouter.post("/register", credentialLimit, handle(async (req, res) => {
+  authRouter.post("/register", credentialLimit, perEmail, handle(async (req, res) => {
     const { client, project, ...account } = registerSchema.parse(req.body);
-    const tokens = await useCases.register({
+    await useCases.register({
       ...account,
       ...(client && project ? { registration: { client, project } } : {}),
     });
+    res.status(202).send();
+  }));
+  authRouter.get("/register/confirm/:token", sessionLimit, handle(async (req, res) => {
+    await useCases.checkRegistration(String(req.params.token));
+    res.status(204).send();
+  }));
+  authRouter.post("/register/confirm/:token", confirmLimit, handle(async (req, res) => {
+    const tokens = await useCases.confirmRegistration(String(req.params.token));
     setAuthCookies(res, tokens); res.status(201).json(tokens);
   }));
   authRouter.post("/login", credentialLimit, handle(async (req, res) => {

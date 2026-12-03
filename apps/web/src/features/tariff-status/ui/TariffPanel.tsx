@@ -9,32 +9,19 @@ import {
 } from "@/entities/tariff/index.js";
 import { t } from "@/shared/config/index.js";
 import { formatCalendarDate } from "@/shared/lib/index.js";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/shared/ui/index.js";
 
-export interface TariffDialogProps {
-  open: boolean;
-  onClose: () => void;
-}
-
-export function TariffDialog({ open, onClose }: TariffDialogProps) {
+export function TariffPanel() {
   const { tariff } = useAuth();
   if (!tariff) return null;
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
-      <DialogContent className="w-[min(480px,calc(100vw-2rem))] max-w-none">
-        <DialogHeader>
-          <DialogTitle>
+    <div className="flex flex-col gap-4">
+        <header className="flex flex-col gap-1">
+          <h3 className="text-base font-semibold">
             {t("tariff.title")}: {tariffName(tariff.tariff)}
             <span className="ml-2 font-normal text-muted-foreground">{tariffPrice(tariff.tariff)}</span>
-          </DialogTitle>
-          <DialogDescription>{tariffAudience(tariff.tariff)}</DialogDescription>
-        </DialogHeader>
+          </h3>
+          <p className="text-sm text-muted-foreground">{tariffAudience(tariff.tariff)}</p>
+        </header>
         {tariff.trialEndsAt && (
           <p className="text-sm">
             {tariffName("TRIAL")} {t("tariff.trial.until")} {formatCalendarDate(tariff.trialEndsAt)}
@@ -69,7 +56,6 @@ export function TariffDialog({ open, onClose }: TariffDialogProps) {
           </dl>
         </section>
         <p className="text-xs text-muted-foreground">{t("tariff.change")}</p>
-      </DialogContent>
-    </Dialog>
+    </div>
   );
 }

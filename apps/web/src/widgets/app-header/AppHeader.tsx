@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
-import { GaugeIcon, HistoryIcon, UserPlusIcon } from "lucide-react";
+import { HistoryIcon, UserPlusIcon } from "lucide-react";
 import { UserMenu, useAuth } from "@/features/auth/index.js";
 import { HINTS, useHint } from "@/features/hints/index.js";
 import { useClients } from "@/entities/client/index.js";
 import { useMembers } from "@/entities/membership/index.js";
 import { ProfileSettingsDialog } from "@/features/profile-settings/index.js";
-import { TariffDialog, TrialBanner } from "@/features/tariff-status/index.js";
+import { TrialBanner } from "@/features/tariff-status/index.js";
 import { Can } from "@/features/permissions/index.js";
 import { ContactBook, type ContactDirectory } from "@/widgets/contact-book/index.js";
 import { CONTACTS_PARAM, PROFILE_PARAM } from "@/features/onboarding/index.js";
@@ -68,8 +68,7 @@ export function AppHeader() {
   const [contactsOpen, setContactsOpen] = useState(false);
   const [contactsDirectory, setContactsDirectory] = useState<ContactDirectory | undefined>(undefined);
   const [activityOpen, setActivityOpen] = useState(false);
-  const [tariffOpen, setTariffOpen] = useState(false);
-  const { role, tariff } = useAuth();
+  const { role } = useAuth();
   const inCrm = /^\/crm(\/|$)/.test(useLocation().pathname);
   const [avatarVersion, setAvatarVersion] = useState(0);
   const firstPeople = useFirstPeopleHint(contactsOpen);
@@ -123,24 +122,6 @@ export function AppHeader() {
                 <TooltipContent>{t("activity.title")}</TooltipContent>
               </Tooltip>
             </Can>
-            {role === "ADMIN" && tariff && (
-              <>
-                <ToolbarDivider />
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={t("tariff.title")}
-                      onClick={() => setTariffOpen(true)}
-                    >
-                      <GaugeIcon />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{t("tariff.title")}</TooltipContent>
-                </Tooltip>
-              </>
-            )}
             <ToolbarDivider />
             {role !== "PARTNER" ? <OnlineUsers /> : null}
             <UserMenu
@@ -160,7 +141,6 @@ export function AppHeader() {
         }}
       />
       <ActivityLogModal open={activityOpen} onOpenChange={setActivityOpen} />
-      <TariffDialog open={tariffOpen} onClose={() => setTariffOpen(false)} />
       <ProfileSettingsDialog
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}

@@ -4,6 +4,7 @@ import { createApp } from "../../src/composition/app.js";
 import { prisma } from "../../src/shared/infrastructure/prisma.js";
 import { resetDb, seedProject } from "../helpers/db.js";
 import { currentOrg, signInAs } from "../helpers/auth.js";
+import { registerAccount } from "../helpers/registration.js";
 
 const app = createApp();
 let admin: { Authorization: string };
@@ -53,7 +54,7 @@ describe("typed invitation HTTP contracts", () => {
     expect(created.status).toBe(201);
     expect(created.body).toMatchObject({ role: "MANAGER", projectIds: [] });
 
-    const registered = await request(app).post("/api/auth/register").send({
+    const registered = await registerAccount(app, {
       name: "Олег", email: "oleg@agency.by", password: "hunter2hunter2",
       inviteCode: created.body.code,
     });
@@ -197,7 +198,7 @@ describe("inviting somebody to an existing client, over HTTP", () => {
     const created = await request(app).post("/api/invites").set(admin)
       .send({ registrationType: "CLIENT_STAFF", clientId: client.id });
 
-    const registered = await request(app).post("/api/auth/register").send({
+    const registered = await registerAccount(app, {
       name: "Мария", email: "maria@clinic.by", password: "hunter2hunter2",
       inviteCode: created.body.code,
     });

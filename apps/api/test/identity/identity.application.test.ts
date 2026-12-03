@@ -7,10 +7,13 @@ import {
   type IdentityUser,
 } from "../../src/modules/identity/index.js";
 
-function fixture(options: { mail?: boolean } = {}) {
+function fixture(options: { mail?: boolean; registrationMail?: boolean } = {}) {
   const users = new Map<string, IdentityUser>();
   const sessions = new Map<string, { userId: string; expiresAt: Date }>();
   const resets = new Map<string, { userId: string; tokenHash: string; expiresAt: Date }>();
+  const pending = new Map<string, { id: string; email: string; tokenHash: string; payload: unknown; expiresAt: Date }>();
+  const confirmations: { email: string; name: string; token: string }[] = [];
+  let registrationCount = 0;
   const delivered: { email: string; name: string; token: string }[] = [];
   let resetCount = 0;
   const redeemed: string[] = [];
@@ -45,7 +48,24 @@ function fixture(options: { mail?: boolean } = {}) {
         users.set(id, { ...users.get(id)!, language });
       },
     },
-    invitations: { redeem: async (_tx, code) => { redeemed.push(code); } },
+    invitations: {
+      redeem: async (_tx, code) => { redeemed.push(code); },
+      check: async (code) => { if (code === "spent") throw new AppError("forbidden", "Invalid invite code"); },
+    },
+    pendingRegistrations: {
+      replace: async (_tx, value) => { pending.set(value.email, value); },
+      find: async (tokenHash) => [...pending.values()].find((entry) => entry.tokenHash === tokenHash) ?? null,
+      consume: async (_tx, tokenHash) => {
+        const entry = [...pending.values()].find((candidate) => candidate.tokenHash === tokenHash);
+        if (entry) pending.delete(entry.email);
+        return entry !== undefined;
+      },
+    },
+    registrationLinks: {
+      available: options.registrationMail ?? true,
+      deliver: (recipient, token) => { confirmations.push({ ...recipient, token }); },
+    },
+    ids: { generate: () => `p${++registrationCount}` },
     passwords: {
       hash: async (plain) => `hash:${plain}`,
       verify: async (plain, hash) => hash === `hash:${plain}`,
@@ -65,6 +85,9 @@ function fixture(options: { mail?: boolean } = {}) {
       generateReset: () => `reset-${++resetCount}`,
       hashReset: (token) => `reset-digest:${token}`,
       resetExpiry: (now) => new Date(now.getTime() + 3_600_000),
+      generateRegistration: () => `registration-${registrationCount + 1}`,
+      hashRegistration: (token) => `registration-digest:${token}`,
+      registrationExpiry: (now) => new Date(now.getTime() + 86_400_000),
     },
     sessions: {
       save: async (_tx, value) => { sessions.set(value.tokenHash, { userId: value.userId, expiresAt: value.expiresAt }); },
@@ -108,13 +131,18 @@ function fixture(options: { mail?: boolean } = {}) {
     clock: { now: () => new Date("2026-08-31T12:00:00.000Z") },
     unitOfWork: { run: (work) => work(context) },
   };
-  return { users, sessions, resets, delivered, redeemed, useCases: createIdentityUseCases(dependencies) };
+  const useCases = createIdentityUseCases(dependencies);
+  const join = async (input: Parameters<typeof useCases.register>[0]) => {
+    await useCases.register(input);
+    return useCases.confirmRegistration(confirmations.at(-1)!.token);
+  };
+  return { users, sessions, resets, pending, confirmations, delivered, redeemed, join, useCases };
 }
 
 describe("identity application use cases", () => {
   it("registers, redeems the invitation and issues a token pair atomically", async () => {
-    const { users, redeemed, useCases } = fixture();
-    const result = await useCases.register({ name: "Buyer", email: "buyer@acme.com", password: "secret123", inviteCode: "invite-1" });
+    const { users, redeemed, join } = fixture();
+    const result = await join({ name: "Buyer", email: "buyer@acme.com", password: "secret123", telegram: "buyer", inviteCode: "invite-1" });
     expect(result).toEqual({ accessToken: "access:u1:Buyer", refreshToken: "refresh-1" });
     expect(users.get("u1")?.passwordHash).toBe("hash:secret123");
     expect(redeemed).toEqual(["invite-1"]);
@@ -139,8 +167,8 @@ describe("identity application use cases", () => {
   });
 
   it("refreshes a live session and rejects an expired one", async () => {
-    const { sessions, useCases } = fixture();
-    const registered = await useCases.register({ name: "Buyer", email: "buyer@acme.com", password: "secret123", inviteCode: "invite-1" });
+    const { sessions, join, useCases } = fixture();
+    const registered = await join({ name: "Buyer", email: "buyer@acme.com", password: "secret123", telegram: "buyer", inviteCode: "invite-1" });
     await expect(useCases.refresh(registered.refreshToken)).resolves.toEqual({ accessToken: "access:u1:Buyer" });
     sessions.get(`digest:${registered.refreshToken}`)!.expiresAt = new Date(0);
     await expect(useCases.refresh(registered.refreshToken)).rejects.toMatchObject({ category: "unauthorized", message: "Session expired" });
@@ -153,8 +181,8 @@ describe("identity application use cases", () => {
   });
 
   it("reads and updates a profile while requiring the current password", async () => {
-    const { useCases } = fixture();
-    await useCases.register({ name: "Buyer", email: "buyer@acme.com", password: "secret123", inviteCode: "invite-1" });
+    const { join, useCases } = fixture();
+    await join({ name: "Buyer", email: "buyer@acme.com", password: "secret123", telegram: "buyer", inviteCode: "invite-1" });
     expect(await useCases.profile("u1")).toMatchObject({ name: "Buyer", email: "buyer@acme.com", image: null });
     await expect(useCases.updateProfile("u1", { name: "New", currentPassword: "wrong", newPassword: "changed123" }))
       .rejects.toMatchObject({ category: "forbidden", message: "Current password is incorrect" });
@@ -165,9 +193,9 @@ describe("identity application use cases", () => {
 
 describe("authenticate", () => {
   it("resolves the principal a valid access token stands for", async () => {
-    const { useCases } = fixture();
-    const registered = await useCases.register({
-      name: "Buyer", email: "buyer@acme.com", password: "secret123", inviteCode: "invite-1",
+    const { join, useCases } = fixture();
+    const registered = await join({
+      name: "Buyer", email: "buyer@acme.com", password: "secret123", telegram: "buyer", inviteCode: "invite-1",
     });
     await expect(useCases.authenticate(registered.accessToken)).resolves.toEqual({
       id: "u1", name: "Buyer", email: "buyer@acme.com",
@@ -184,12 +212,12 @@ describe("authenticate", () => {
 });
 
 describe("password recovery", () => {
-  const registered = async (useCases: ReturnType<typeof fixture>["useCases"]) =>
-    useCases.register({ name: "Buyer", email: "buyer@acme.com", password: "secret123", inviteCode: "invite-1" });
+  const registered = (join: ReturnType<typeof fixture>["join"]) =>
+    join({ name: "Buyer", email: "buyer@acme.com", password: "secret123", telegram: "buyer", inviteCode: "invite-1" });
 
   it("mails a link to a registered email, keeping only its hash", async () => {
-    const { resets, delivered, useCases } = fixture();
-    await registered(useCases);
+    const { join, resets, delivered, useCases } = fixture();
+    await registered(join);
 
     await useCases.requestPasswordReset("buyer@acme.com");
 
@@ -209,8 +237,8 @@ describe("password recovery", () => {
   });
 
   it("says recovery is unavailable when mail is not set up, whoever asks", async () => {
-    const { delivered, useCases } = fixture({ mail: false });
-    await registered(useCases);
+    const { join, delivered, useCases } = fixture({ mail: false });
+    await registered(join);
 
     await expect(useCases.requestPasswordReset("buyer@acme.com"))
       .rejects.toMatchObject({ category: "unavailable" });
@@ -220,8 +248,8 @@ describe("password recovery", () => {
   });
 
   it("lets only the newest link work", async () => {
-    const { useCases } = fixture();
-    await registered(useCases);
+    const { join, useCases } = fixture();
+    await registered(join);
     await useCases.requestPasswordReset("buyer@acme.com");
     await useCases.requestPasswordReset("buyer@acme.com");
 
@@ -230,8 +258,8 @@ describe("password recovery", () => {
   });
 
   it("refuses a link once its hour is over", async () => {
-    const { resets, useCases } = fixture();
-    await registered(useCases);
+    const { join, resets, useCases } = fixture();
+    await registered(join);
     await useCases.requestPasswordReset("buyer@acme.com");
     resets.get("u1")!.expiresAt = new Date("2026-08-31T12:00:00.000Z");
 
@@ -242,8 +270,8 @@ describe("password recovery", () => {
   });
 
   it("sets the new password, ends every session and signs in, once", async () => {
-    const { users, sessions, useCases } = fixture();
-    await registered(useCases);
+    const { join, users, sessions, useCases } = fixture();
+    await registered(join);
     await useCases.login({ login: "buyer@acme.com", password: "secret123" }, "203.0.113.1");
     expect(sessions.size).toBe(2);
     await useCases.requestPasswordReset("buyer@acme.com");
@@ -256,5 +284,82 @@ describe("password recovery", () => {
     expect([...sessions.keys()]).toEqual([`digest:${signedIn.refreshToken}`]);
     expect(signedIn.accessToken).toBe("access:u1:Buyer");
     await expect(useCases.resetPassword("reset-1", "another123", "203.0.113.1")).rejects.toMatchObject({ category: "not-found" });
+  });
+});
+
+describe("registration confirmation", () => {
+  const input = { name: "Buyer", email: "buyer@acme.com", password: "secret123", telegram: "buyer", inviteCode: "invite-1" };
+
+  it("stores a pending request and creates nothing until the link is followed", async () => {
+    const { users, redeemed, pending, confirmations, useCases } = fixture();
+
+    await useCases.register(input);
+
+    expect(users.size).toBe(0);
+    expect(redeemed).toEqual([]);
+    expect(confirmations).toEqual([{ email: "buyer@acme.com", name: "Buyer", token: "registration-1" }]);
+    expect(pending.get("buyer@acme.com")).toMatchObject({
+      tokenHash: "registration-digest:registration-1",
+      expiresAt: new Date("2026-09-01T12:00:00.000Z"),
+      payload: { passwordHash: "hash:secret123", telegram: "buyer", inviteCode: "invite-1" },
+    });
+    expect(JSON.stringify(pending.get("buyer@acme.com"))).not.toContain("\"secret123\"");
+  });
+
+  it("creates the account, redeems the invitation and signs in once", async () => {
+    const { users, redeemed, useCases } = fixture();
+    await useCases.register(input);
+
+    const tokens = await useCases.confirmRegistration("registration-1");
+
+    expect(tokens).toEqual({ accessToken: "access:u1:Buyer", refreshToken: "refresh-1" });
+    expect(users.get("u1")).toMatchObject({ email: "buyer@acme.com", telegram: "buyer" });
+    expect(redeemed).toEqual(["invite-1"]);
+    await expect(useCases.confirmRegistration("registration-1")).rejects.toMatchObject({ category: "not-found" });
+  });
+
+  it("lets only the newest link work", async () => {
+    const { confirmations, useCases } = fixture();
+    await useCases.register(input);
+    await useCases.register({ ...input, name: "Buyer Two" });
+    expect(confirmations.map((entry) => entry.token)).toEqual(["registration-1", "registration-2"]);
+
+    await expect(useCases.confirmRegistration("registration-1")).rejects.toMatchObject({ category: "not-found" });
+    await expect(useCases.confirmRegistration("registration-2")).resolves.toMatchObject({ accessToken: "access:u1:Buyer Two" });
+  });
+
+  it("refuses a taken email and an unusable invitation before storing anything", async () => {
+    const { users, pending, useCases } = fixture();
+    await useCases.register(input);
+    await useCases.confirmRegistration("registration-1");
+    await expect(useCases.register(input)).rejects.toMatchObject({ category: "conflict" });
+    await expect(useCases.register({ ...input, email: "other@acme.com", inviteCode: "spent" }))
+      .rejects.toMatchObject({ category: "forbidden" });
+    expect(users.size).toBe(1);
+    expect(pending.size).toBe(0);
+  });
+
+  it("answers 503 without mail and stores nothing", async () => {
+    const { pending, useCases } = fixture({ registrationMail: false });
+    await expect(useCases.register(input)).rejects.toMatchObject({ category: "unavailable" });
+    expect(pending.size).toBe(0);
+  });
+
+  it("treats a link older than a day as dead", async () => {
+    const { pending, useCases } = fixture();
+    await useCases.register(input);
+    pending.get("buyer@acme.com")!.expiresAt = new Date(0);
+    await expect(useCases.checkRegistration("registration-1")).rejects.toMatchObject({ category: "not-found" });
+    await expect(useCases.confirmRegistration("registration-1")).rejects.toMatchObject({ category: "not-found" });
+  });
+
+  it("turns a conflict at confirmation into a dead link", async () => {
+    const { users, useCases } = fixture();
+    await useCases.register(input);
+    users.set("u9", {
+      id: "u9", name: "Other", email: "buyer@acme.com", login: null, passwordHash: "x", image: null,
+      avatarPath: null, phone: null, telegram: null, isPlatformAdmin: false,
+    } as never);
+    await expect(useCases.confirmRegistration("registration-1")).rejects.toMatchObject({ category: "not-found" });
   });
 });

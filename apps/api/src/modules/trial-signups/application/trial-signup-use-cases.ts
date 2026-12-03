@@ -4,6 +4,7 @@ import type { TrialSignupDependencies } from "./ports.js";
 export interface RequestTrialInput {
   readonly organizationName: string;
   readonly name: string;
+  readonly telegram: string;
   readonly email: string;
   readonly password: string;
 }
@@ -30,6 +31,7 @@ export function createTrialSignupUseCases(dependencies: TrialSignupDependencies)
           email: input.email,
           organizationName: input.organizationName,
           name: input.name,
+          telegram: input.telegram,
           passwordHash,
           tokenHash: dependencies.tokens.hash(token),
           expiresAt: dependencies.tokens.expiry(dependencies.clock.now()),
@@ -55,6 +57,7 @@ export function createTrialSignupUseCases(dependencies: TrialSignupDependencies)
         return dependencies.provisioning.provision(context, {
           organizationName: signup.organizationName,
           name: signup.name,
+          telegram: signup.telegram,
           email: signup.email,
           passwordHash: signup.passwordHash,
         });

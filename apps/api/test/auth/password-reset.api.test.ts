@@ -6,6 +6,7 @@ import { LogMailTransport, type MailMessage } from "../../src/shared/infrastruct
 import { resetIdentityRateLimits } from "../../src/modules/identity/presentation/http/identity-http.js";
 import { resetDb } from "../helpers/db.js";
 import { createInvite } from "../helpers/auth.js";
+import { registerAccount } from "../helpers/registration.js";
 
 const app = createApp();
 const account = { name: "Buyer", email: "buyer@acme.com", password: "hunter2hunter2", inviteCode: "invite-first" };
@@ -21,7 +22,11 @@ beforeEach(async () => {
 afterEach(() => { vi.restoreAllMocks(); });
 afterAll(async () => { await prisma.$disconnect(); });
 
-const register = () => request(app).post("/api/auth/register").send(account);
+const register = async () => {
+  const registered = await registerAccount(app, account);
+  sent = [];
+  return registered;
+};
 const askForLink = (email = account.email) => request(app).post("/api/auth/password-reset").send({ email });
 const tokenOf = (message: MailMessage) => /\/password-reset\/([0-9a-f]+)/.exec(message.text)![1];
 const signIn = (password: string) => request(app).post("/api/auth/login").send({ login: account.email, password });

@@ -5,6 +5,7 @@ import { createApp } from "../../src/composition/app.js";
 import { prisma } from "../../src/shared/infrastructure/prisma.js";
 import { resetDb, seedCampaign, seedProject } from "../helpers/db.js";
 import { currentOrg, grantAccess, signInAs, type SignedIn } from "../helpers/auth.js";
+import { registerAccount } from "../helpers/registration.js";
 
 const app = createApp();
 
@@ -35,7 +36,7 @@ const invite = (as: SignedIn, body: object = {}) =>
   request(app).post("/api/invites").set(as.auth).send({ registrationType: "PARTNER", campaignIds: [campaignId], ...body });
 const codeOf = (body: { registrationUrl: string }) => body.registrationUrl.split("/").pop()!;
 const register = (code: string, email: string, extra: object = {}) =>
-  request(app).post("/api/auth/register").send({ name: "Дилер", email, password: "hunter2hunter2", inviteCode: code, ...extra });
+  registerAccount(app, { name: "Дилер", email, password: "hunter2hunter2", inviteCode: code, ...extra });
 const join = async (email: string, as: SignedIn = boss) => {
   await register(codeOf((await invite(as).expect(201)).body), email).expect(201);
   return prisma.membership.findFirstOrThrow({ where: { user: { email } } });

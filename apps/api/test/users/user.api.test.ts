@@ -5,6 +5,7 @@ import { createInvite } from "../helpers/auth.js";
 import { prisma } from "../../src/shared/infrastructure/prisma.js";
 import { resetIdentityRateLimits } from "../../src/modules/identity/presentation/http/identity-http.js";
 import { resetDb } from "../helpers/db.js";
+import { registerAccount } from "../helpers/registration.js";
 
 const app = createApp();
 const account = {
@@ -20,7 +21,7 @@ beforeEach(async () => {
 afterAll(async () => { await prisma.$disconnect(); });
 
 async function register() {
-  return request(app).post("/api/auth/register").send(account);
+  return registerAccount(app, account);
 }
 
 describe("User API", () => {

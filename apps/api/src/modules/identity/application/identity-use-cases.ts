@@ -39,6 +39,12 @@ export type SignInResult =
   | { readonly kind: "session"; readonly tokens: { accessToken: string; refreshToken: string } }
   | { readonly kind: "challenge"; readonly challenge: string; readonly expiresAt: Date };
 
+const DEAD_REGISTRATION_LINK = "This registration confirmation link is invalid or has expired";
+
+interface PendingRegistrationPayload extends Omit<RegisterIdentityInput, "password"> {
+  readonly passwordHash: string;
+}
+
 export const INVALID_SECOND_FACTOR = "The code is not valid";
 
 export const SIGN_IN_LOCKED_MESSAGE = "Too many failed sign-in attempts; sign-in is locked for a while";
@@ -71,6 +77,15 @@ export function createIdentityUseCases(dependencies: IdentityDependencies) {
     };
   };
 
+  const usableRegistration = async (token: string) => {
+    const tokenHash = dependencies.tokens.hashRegistration(token);
+    const pending = await dependencies.pendingRegistrations.find(tokenHash);
+    if (!pending || pending.expiresAt <= dependencies.clock.now()) {
+      throw new AppError("not-found", DEAD_REGISTRATION_LINK);
+    }
+    return pending;
+  };
+
   const usableReset = async (token: string) => {
     const tokenHash = dependencies.tokens.hashReset(token);
     const reset = await dependencies.resets.find(tokenHash);
@@ -92,31 +107,64 @@ export function createIdentityUseCases(dependencies: IdentityDependencies) {
       }
     },
 
-    register: async (input: RegisterIdentityInput) => {
-      const passwordHash = await dependencies.passwords.hash(input.password);
-      return dependencies.unitOfWork.run(async (context) => {
-        const user = await dependencies.users.create(context, {
-          name: input.name,
+    register: async (input: RegisterIdentityInput): Promise<void> => {
+      if (!dependencies.registrationLinks.available) {
+        throw new AppError("unavailable", "Registration is not available");
+      }
+      if (await dependencies.users.findByEmail(input.email)) {
+        throw new AppError("conflict", "This email is already registered");
+      }
+      await dependencies.invitations.check(input.inviteCode, input.email);
+      const { password, ...rest } = input;
+      const token = dependencies.tokens.generateRegistration();
+      const payload: PendingRegistrationPayload = {
+        ...rest,
+        passwordHash: await dependencies.passwords.hash(password),
+      };
+      await dependencies.unitOfWork.run((context) =>
+        dependencies.pendingRegistrations.replace(context, {
+          id: dependencies.ids.generate(),
           email: input.email,
-          passwordHash,
-          phone: input.phone ?? null,
-          telegram: input.telegram ?? null,
+          tokenHash: dependencies.tokens.hashRegistration(token),
+          payload,
+          expiresAt: dependencies.tokens.registrationExpiry(dependencies.clock.now()),
+        }),
+      );
+      dependencies.registrationLinks.deliver({ email: input.email, name: input.name }, token);
+    },
+
+    checkRegistration: async (token: string): Promise<void> => {
+      await usableRegistration(token);
+    },
+
+    confirmRegistration: async (token: string) => {
+      const pending = await usableRegistration(token);
+      const { passwordHash, inviteCode, registration, name, phone, telegram } =
+        pending.payload as PendingRegistrationPayload;
+      try {
+        return await dependencies.unitOfWork.run(async (context) => {
+          if (!(await dependencies.pendingRegistrations.consume(context, pending.tokenHash))) {
+            throw new AppError("not-found", DEAD_REGISTRATION_LINK);
+          }
+          const user = await dependencies.users.create(context, {
+            name, email: pending.email, passwordHash, phone: phone ?? null, telegram: telegram ?? null,
+          });
+          await dependencies.invitations.redeem(
+            context, inviteCode, pending.email, user.id, dependencies.clock.now(), registration,
+          );
+          return issueTokenPair(context, user);
         });
-        await dependencies.invitations.redeem(
-          context,
-          input.inviteCode,
-          input.email,
-          user.id,
-          dependencies.clock.now(),
-          input.registration,
-        );
-        return issueTokenPair(context, user);
-      });
+      } catch (error) {
+        if (error instanceof AppError && (error.category === "conflict" || error.category === "forbidden")) {
+          throw new AppError("not-found", DEAD_REGISTRATION_LINK);
+        }
+        throw error;
+      }
     },
 
     openAccount: async (
       context: TransactionContext,
-      input: { name: string; email: string; passwordHash: string },
+      input: { name: string; telegram?: string | null; email: string; passwordHash: string },
     ) => {
       const user = await dependencies.users.create(context, input);
       return { userId: user.id, tokens: await issueTokenPair(context, user) };

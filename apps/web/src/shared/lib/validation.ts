@@ -13,3 +13,7 @@ export function isPartialDecimal(value: string): boolean {
 export function isWebAddress(value: string): boolean {
   return /^https?:\/\//i.test(value);
 }
+
+export function hasTelegramHandle(value: string): boolean {
+  return value.trim().replace(/^@+/, "") !== "";
+}

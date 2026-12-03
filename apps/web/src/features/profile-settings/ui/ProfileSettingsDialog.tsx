@@ -27,6 +27,7 @@ import {
   type AvatarOptions,
 } from "@/features/avatar-editor/index.js";
 import { AvatarEditorDialog } from "@/features/avatar-editor/index.js";
+import { TariffPanel } from "@/features/tariff-status/index.js";
 import { TelegramBotSection } from "@/features/telegram-bot/index.js";
 import { TwoFactorSettings } from "@/features/two-factor/index.js";
 
@@ -44,7 +45,7 @@ interface Fields {
 }
 
 export function ProfileSettingsDialog({ open, onClose, onAvatarSaved }: Props) {
-  const { user, updateProfile, loadProfile, saveAvatar, saveLanguage } = useAuth();
+  const { user, role, tariff, updateProfile, loadProfile, saveAvatar, saveLanguage } = useAuth();
   const {
     register,
     reset,
@@ -62,6 +63,7 @@ export function ProfileSettingsDialog({ open, onClose, onAvatarSaved }: Props) {
   const [options, setOptions] = useState<AvatarOptions>(randomAvatarOptions);
   const [editorOpen, setEditorOpen] = useState(false);
   const [tab, setTab] = useState("account");
+  const showTariff = role === "ADMIN" && tariff != null;
   const [locale, setLocale] = useState<Locale>(getLocale);
   const [theme, setSelectedTheme] = useState<Theme>(getPreferredTheme);
   const [savingPreferences, setSavingPreferences] = useState(false);
@@ -149,6 +151,7 @@ export function ProfileSettingsDialog({ open, onClose, onAvatarSaved }: Props) {
               { id: "account", label: t("profile.account") },
               { id: "general", label: t("profile.general") },
               { id: "security", label: t("profile.security") },
+              ...(showTariff ? [{ id: "tariff", label: t("profile.tariff") }] : []),
             ]}
             activeId={tab}
             onSelect={setTab}
@@ -156,6 +159,7 @@ export function ProfileSettingsDialog({ open, onClose, onAvatarSaved }: Props) {
             className="w-full"
           />
           {tab === "security" ? <TwoFactorSettings /> : null}
+          {tab === "tariff" && showTariff ? <TariffPanel /> : null}
           <div hidden={tab !== "general"}>
             <form
               className="flex flex-col gap-5"

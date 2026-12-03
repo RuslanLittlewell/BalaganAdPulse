@@ -4,6 +4,7 @@ import { createApp } from "../../src/composition/app.js";
 import { prisma } from "../../src/shared/infrastructure/prisma.js";
 import { resetDb, seedProject } from "../helpers/db.js";
 import { currentOrg, signInAs } from "../helpers/auth.js";
+import { registerAccount } from "../helpers/registration.js";
 
 const app = createApp();
 
@@ -56,7 +57,7 @@ describe("a database migrated from untyped invitations", () => {
     expect(resolved.status).toBe(200);
     expect(resolved.body).toEqual({ registrationType: "EMPLOYEE", email: null });
 
-    const registered = await request(app).post("/api/auth/register").send({
+    const registered = await registerAccount(app, {
       name: "Legacy", email: "legacy@acme.com", password: "hunter2hunter2",
       inviteCode: "LEGPENDA",
     });

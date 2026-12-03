@@ -5,6 +5,7 @@ export interface PendingTrialSignup {
   readonly email: string;
   readonly organizationName: string;
   readonly name: string;
+  readonly telegram: string | null;
   readonly passwordHash: string;
   readonly tokenHash: string;
   readonly expiresAt: Date;
@@ -43,7 +44,7 @@ export interface SessionTokens {
 export interface TrialProvisioning {
   provision(
     context: TransactionContext,
-    value: { organizationName: string; name: string; email: string; passwordHash: string },
+    value: { organizationName: string; name: string; telegram: string | null; email: string; passwordHash: string },
   ): Promise<SessionTokens>;
 }
 

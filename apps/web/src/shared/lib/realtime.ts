@@ -15,6 +15,7 @@ export interface RealtimeChannelOptions {
 }
 
 export interface RealtimeChannel {
+  send(frame: unknown): boolean;
   close(): void;
 }
 
@@ -43,6 +44,7 @@ interface SharedChannel {
   subscribers: Set<Subscriber>;
   ready: boolean;
   presence: Map<string, unknown> | null;
+  send(frame: unknown): boolean;
   start(): void;
   stop(): void;
 }
@@ -59,6 +61,11 @@ function createChannel(open: (url: string) => WebSocket): SharedChannel {
     subscribers: new Set(),
     ready: false,
     presence: null,
+    send(frame) {
+      if (!channel.ready || !socket) return false;
+      socket.send(JSON.stringify(frame));
+      return true;
+    },
     start: () => connect(),
     stop() {
       stopped = true;
@@ -127,6 +134,7 @@ export function openRealtimeChannel(options: RealtimeChannelOptions = {}): Realt
   if (start) shared.start();
 
   return {
+    send: (frame) => shared.send(frame),
     close() {
       shared.subscribers.delete(subscriber);
       if (shared.subscribers.size > 0 || channels.get(open) !== shared) return;

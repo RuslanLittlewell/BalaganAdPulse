@@ -12,6 +12,7 @@ export interface SupportMailbox {
 }
 
 export interface SupportDependencies {
+  readonly chatAvailable?: () => boolean;
   readonly senders: FeedbackSenders;
   readonly mailbox: SupportMailbox;
   readonly clock: Clock;

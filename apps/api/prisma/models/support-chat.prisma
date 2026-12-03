@@ -1,0 +1,53 @@
+enum SupportConversationStatus {
+  OPEN
+  CLOSED
+
+  @@map("support_conversation_status")
+}
+
+enum SupportMessageAuthor {
+  MEMBER
+  SUPPORT
+
+  @@map("support_message_author")
+}
+
+model SupportConversation {
+  id                String                    @id @default(uuid())
+  membershipId      String                    @unique @map("membership_id")
+  status            SupportConversationStatus @default(OPEN)
+  threadId          Int?                      @map("thread_id")
+  awaitingEmailedAt DateTime?                 @map("awaiting_emailed_at")
+  createdAt         DateTime                  @default(now()) @map("created_at")
+  updatedAt         DateTime                  @updatedAt @map("updated_at")
+
+  membership Membership       @relation("SupportConversationMember", fields: [membershipId], references: [id], onDelete: Cascade)
+  messages   SupportMessage[]
+
+  @@unique([threadId])
+  @@map("support_conversation")
+}
+
+model SupportMessage {
+  id                String               @id @default(uuid())
+  conversationId    String               @map("conversation_id")
+  author            SupportMessageAuthor
+  text              String
+  clientId          String?              @map("client_id")
+  telegramMessageId Int?                 @map("telegram_message_id")
+  postedAt          DateTime?            @map("posted_at")
+  postFailedAt      DateTime?            @map("post_failed_at")
+  readAt            DateTime?            @map("read_at")
+  attachmentName    String?              @map("attachment_name")
+  attachmentBytes   Int?                 @map("attachment_bytes")
+  attachmentKey     String?              @map("attachment_key")
+  createdAt         DateTime             @default(now()) @map("created_at")
+
+  conversation SupportConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, clientId])
+  @@unique([conversationId, telegramMessageId])
+  @@index([conversationId, createdAt])
+  @@index([author, postedAt, postFailedAt])
+  @@map("support_message")
+}

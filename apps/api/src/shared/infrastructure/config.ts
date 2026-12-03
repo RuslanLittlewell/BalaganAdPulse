@@ -14,6 +14,11 @@ export interface TelegramBotConfig {
   taskModel: string;
 }
 
+export interface SupportChatConfig {
+  botToken: string;
+  chatId: number;
+}
+
 export interface GoogleAdsConfig {
   clientId: string;
   clientSecret: string;
@@ -31,6 +36,7 @@ export interface Config {
   supportEmail: string | null;
   taskTimeZone: string;
   telegramBot: TelegramBotConfig | null;
+  supportChat: SupportChatConfig | null;
   googleAds: GoogleAdsConfig | null;
   googleApiKey: string | null;
   storage: {
@@ -94,6 +100,17 @@ function telegramBotConfig(env: NodeJS.ProcessEnv): TelegramBotConfig | null {
     transcriptionModel: env.GROQ_TRANSCRIPTION_MODEL?.trim() || DEFAULT_TRANSCRIPTION_MODEL,
     taskModel: env.GROQ_TASK_MODEL?.trim() || DEFAULT_TASK_MODEL,
   };
+}
+
+function supportChatConfig(env: NodeJS.ProcessEnv): SupportChatConfig | null {
+  const botToken = env.SUPPORT_BOT_TOKEN?.trim();
+  const rawChatId = env.SUPPORT_CHAT_ID?.trim();
+  if (!botToken || !rawChatId) return null;
+  const chatId = Number(rawChatId);
+  if (!Number.isSafeInteger(chatId) || chatId >= 0) {
+    throw new Error("SUPPORT_CHAT_ID must be the negative id of a Telegram group, such as -1001234567890");
+  }
+  return { botToken, chatId };
 }
 
 const DEFAULT_GOOGLE_ADS_API_VERSION = "v24";
@@ -160,6 +177,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     supportEmail: supportEmail(env),
     taskTimeZone: taskTimeZone(env),
     telegramBot: telegramBotConfig(env),
+    supportChat: supportChatConfig(env),
     googleAds: googleAdsConfig(env, appUrl),
     googleApiKey: env.GOOGLE_API_KEY?.trim() || null,
     storage: {

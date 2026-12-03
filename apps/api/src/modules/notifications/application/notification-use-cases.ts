@@ -120,6 +120,19 @@ export function createNotificationUseCases(d: NotificationDependencies) {
       })));
     },
 
+    async supportReplied(membershipId: string): Promise<void> {
+      const draft: NewNotification = {
+        recipientId: membershipId, kind: "SUPPORT_REPLY", projectId: null, taskId: null, documentId: null, actorId: null,
+      };
+      const refreshed = await d.notifications.refreshUnread(draft, d.clock.now());
+      if (refreshed) d.hub.publish(refreshed);
+      else await notify([draft]);
+    },
+
+    async supportRead(membershipId: string): Promise<void> {
+      await d.notifications.markKindRead(membershipId, "SUPPORT_REPLY", d.clock.now());
+    },
+
     async taskChanged(task: WatchedTask, actor: ActorContext, newcomers: readonly string[]): Promise<void> {
       const watchers = othersThan(task.participantIds.filter((id) => !newcomers.includes(id)), actor.membershipId);
       if (watchers.length === 0) return;

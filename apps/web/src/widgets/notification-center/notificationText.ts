@@ -1,7 +1,7 @@
 import type { Notification } from "@/entities/notification/index.js";
 import { localTask } from "@/entities/task/index.js";
 import { t } from "@/shared/config/index.js";
-import { formatDay, projectDocumentsPath, projectPath, ROUTES } from "@/shared/lib/index.js";
+import { formatDay, projectDocumentsPath, projectPath, ROUTES, SUPPORT_CHAT_PARAM } from "@/shared/lib/index.js";
 
 const quoted = (name: string | undefined) => `«${name ?? ""}»`;
 
@@ -23,6 +23,8 @@ export function notificationText(notification: Notification): string {
       return `${t("notifications.taskMentioned")} ${task}`;
     case "TASK_DUE_SOON":
       return `${t("notifications.dueSoon")} ${task}`;
+    case "SUPPORT_REPLY":
+      return t("notifications.supportReply");
   }
 }
 
@@ -34,6 +36,7 @@ export function notificationDeadline(notification: Notification): string | null 
 }
 
 export function notificationTarget(notification: Notification): string | null {
+  if (notification.kind === "SUPPORT_REPLY") return `${ROUTES.dashboard}?${SUPPORT_CHAT_PARAM}=chat`;
   if (notification.document && notification.project) {
     return projectDocumentsPath(notification.project.id, notification.document.id);
   }

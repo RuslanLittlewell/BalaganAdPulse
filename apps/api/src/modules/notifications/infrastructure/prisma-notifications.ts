@@ -15,7 +15,7 @@ import type {
   NotificationRepository,
   ProjectKpiStandings,
 } from "../application/ports.js";
-import type { AddressedNotification, NewNotification, NotificationView } from "../domain/notification.js";
+import type { AddressedNotification, NewNotification, NotificationKind, NotificationView } from "../domain/notification.js";
 
 const shown = {
   project: { select: { id: true, name: true } },
@@ -53,6 +53,10 @@ export class PrismaNotificationRepository implements NotificationRepository {
     const rows = await this.prisma.$transaction(notifications.map((data) =>
       this.prisma.notification.create({ data, include: shown })));
     return rows.map((row) => ({ ...viewOf(row, this.defaultTimeZone), recipientId: row.recipientId }));
+  }
+
+  async markKindRead(recipientId: string, kind: NotificationKind, at: Date): Promise<void> {
+    await this.prisma.notification.updateMany({ where: { recipientId, kind, readAt: null }, data: { readAt: at } });
   }
 
   async refreshUnread(notification: NewNotification, at: Date): Promise<AddressedNotification | null> {
@@ -97,6 +101,7 @@ export class PrismaNotificationRepository implements NotificationRepository {
       ],
     };
     return { recipientId, AND: [{ OR: [{ projectId: null }, { project }] }], OR: [
+      { kind: "SUPPORT_REPLY" },
       { taskId: null, documentId: null, project },
       ...(can(actor, "read", "project-document") ? [{ taskId: null, document: { project } }] : []),
       ...(can(actor, "read", "task") && tariffsWithModule("TASKS").includes(member.org.tariff) ? [{ task }] : []),

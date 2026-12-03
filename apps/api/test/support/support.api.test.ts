@@ -231,13 +231,13 @@ describe("the support contacts", () => {
     const res = await request(app).get("/api/support/contacts").set(auth);
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ email: SUPPORT, feedback: true });
+    expect(res.body).toEqual({ email: SUPPORT, feedback: true, chat: false });
   });
 
   it("say that feedback cannot be sent when no address is set", async () => {
     const { auth } = await signInAs("Admin", { role: "ADMIN" });
 
     expect((await request(unconfigured).get("/api/support/contacts").set(auth)).body)
-      .toEqual({ email: null, feedback: false });
+      .toEqual({ email: null, feedback: false, chat: false });
   });
 });

@@ -66,6 +66,10 @@ export function wireNotifications({ clock }: Kernel, relay: NotificationRelay = 
   return {
     notificationRouter: createNotificationRouter(notifications),
     closeNotificationStreams: () => hub.closeAll(),
+    supportNotices: {
+      replied: (membershipId: string) => notifications.supportReplied(membershipId),
+      read: (membershipId: string) => notifications.supportRead(membershipId),
+    },
     dueSoonWorker: createDueSoonWorker({ remind: () => notifications.remindDueTasks() }),
     projectEvents,
     taskNotices,

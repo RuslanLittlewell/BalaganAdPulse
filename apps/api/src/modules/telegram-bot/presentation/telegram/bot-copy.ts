@@ -106,6 +106,7 @@ export const BOT_COPY = {
     taskAssigned: "Вас назначили участником задачи",
     taskMentioned: "Вас упомянули в комментарии к задаче",
     leadMentioned: "Вас упомянули в заметке к лиду",
+    supportReply: "Поддержка ответила вам в чате",
     taskUpdated: ["Задача", "изменена"],
     documentAdded: ["Новый документ", "в проекте"],
     dueSoon: "Подходит срок задачи",

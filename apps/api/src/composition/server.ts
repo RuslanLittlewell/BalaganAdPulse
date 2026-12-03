@@ -20,6 +20,7 @@ const realtime = attachRealtime({
   registry: container.connections,
   authenticate: container.authenticate,
   greet: container.greetPresence,
+  receive: container.receiveFrame,
   appOrigin: config.appUrl ? new URL(config.appUrl).origin : null,
 });
 
@@ -30,6 +31,8 @@ container.seoWorker.start();
 container.dueSoonWorker.start();
 container.doneArchiveWorker.start();
 container.telegramPoller.start();
+container.supportPoller.start();
+container.supportWorker.start();
 
 const presenceSweep = setInterval(() => { container.sweepPresence(); }, PRESENCE_SWEEP_MS);
 
@@ -49,6 +52,8 @@ const shutdown = createShutdown({
       container.dueSoonWorker.stop(),
       container.doneArchiveWorker.stop(),
       container.telegramPoller.stop(),
+      container.supportPoller.stop(),
+      container.supportWorker.stop(),
     ]);
     await prisma.$disconnect();
   },

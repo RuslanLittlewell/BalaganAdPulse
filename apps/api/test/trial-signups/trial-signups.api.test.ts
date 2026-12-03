@@ -67,12 +67,12 @@ describe("POST /api/trial-signups", () => {
     expect(await prisma.trialSignup.count()).toBe(0);
   });
 
-  it("answers a registered email the same way and mails nothing", async () => {
+  it("refuses a registered email with 409 and mails nothing", async () => {
     await registerElsewhere(signup.email);
 
     const res = await ask();
 
-    expect(res.status).toBe(202);
+    expect(res.status).toBe(409);
     expect(sent).toEqual([]);
     expect(await prisma.trialSignup.count()).toBe(0);
   });

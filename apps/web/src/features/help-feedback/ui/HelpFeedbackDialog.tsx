@@ -18,9 +18,11 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  UnderlineTabs,
 } from "@/shared/ui/index.js";
 import { FEEDBACK_TOPICS, useSendFeedback, useSupportContacts, type FeedbackTopic } from "../api.js";
 import { SCREENSHOT_TYPES, useScreenshots, type ScreenshotRefusal } from "../model/screenshots.js";
+import { SupportChat } from "./SupportChat.js";
 
 export const MAX_FEEDBACK_MESSAGE_LENGTH = 5000;
 
@@ -60,9 +62,12 @@ function HelpFeedbackContent({ onClose }: { onClose: () => void }) {
   const [screenshotProblem, setScreenshotProblem] = useState<string | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [sent, setSent] = useState(false);
+  const [view, setView] = useState<"chat" | "feedback" | null>(null);
   const ids = { topic: useId(), message: useId(), messageError: useId() };
   const email = contacts.data?.email ?? null;
   const unavailable = contacts.isSuccess && !contacts.data.feedback;
+  const chatAvailable = contacts.data?.chat === true;
+  const active = view ?? (chatAvailable ? "chat" : "feedback");
 
   const attach = (file: File) => {
     const refusal = add(file);
@@ -111,6 +116,21 @@ function HelpFeedbackContent({ onClose }: { onClose: () => void }) {
         <DialogTitle>{t("help.title")}</DialogTitle>
       </DialogHeader>
 
+      {chatAvailable && (
+        <UnderlineTabs
+          ariaLabel={t("help.title")}
+          activeId={active}
+          onSelect={(id) => setView(id as "chat" | "feedback")}
+          items={[
+            { id: "chat", label: t("help.tab.chat") },
+            { id: "feedback", label: t("help.tab.feedback") },
+          ]}
+        />
+      )}
+
+      {chatAvailable && <div hidden={active !== "chat"}><SupportChat visible={active === "chat"} /></div>}
+
+      <div hidden={active !== "feedback"} className="contents">
       {sent ? (
         <div className="flex flex-col gap-3">
           <div role="status" className="flex flex-col gap-1 text-sm">
@@ -207,6 +227,7 @@ function HelpFeedbackContent({ onClose }: { onClose: () => void }) {
           </DialogFooter>
         </form>
       )}
+      </div>
     </DialogContent>
   );
 }

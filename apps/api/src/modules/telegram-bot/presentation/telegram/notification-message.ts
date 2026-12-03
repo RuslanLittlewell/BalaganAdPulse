@@ -25,6 +25,8 @@ function headline(notification: AddressedNotification): string {
       return `${COPY.taskMentioned} ${task}`;
     case "LEAD_MENTIONED":
       return `${COPY.leadMentioned} ${named(notification.lead?.name)}`;
+    case "SUPPORT_REPLY":
+      return COPY.supportReply;
     case "TASK_DUE_SOON":
       return `${COPY.dueSoon} ${task}`;
   }

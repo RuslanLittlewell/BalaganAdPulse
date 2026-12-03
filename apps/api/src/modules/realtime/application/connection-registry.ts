@@ -1,9 +1,10 @@
 import type { SessionPrincipal } from "#modules/identity/index.js";
 import type { LeadEvent } from "#modules/leads/index.js";
 import type { PresenceEvent } from "#modules/presence/index.js";
+import type { SupportEvent } from "#modules/support/index.js";
 import type { TaskEvent } from "#modules/tasks/index.js";
 
-export type RealtimeEvent = TaskEvent | LeadEvent | PresenceEvent;
+export type RealtimeEvent = TaskEvent | LeadEvent | PresenceEvent | SupportEvent;
 
 export interface Connection {
   readonly principal: SessionPrincipal;

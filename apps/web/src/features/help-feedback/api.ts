@@ -7,6 +7,27 @@ export type FeedbackTopic = (typeof FEEDBACK_TOPICS)[number];
 export interface SupportContacts {
   email: string | null;
   feedback: boolean;
+  chat: boolean;
+}
+
+export type ChatAuthor = "MEMBER" | "SUPPORT";
+export type ChatStatus = "OPEN" | "CLOSED";
+
+export interface ChatMessage {
+  id: string;
+  author: ChatAuthor;
+  text: string;
+  createdAt: string;
+  readAt: string | null;
+  attachment: { name: string; bytes: number } | null;
+}
+
+export const MAX_CHAT_FILE_BYTES = 3 * 1024 * 1024;
+
+export interface ChatHistory {
+  status: ChatStatus;
+  messages: ChatMessage[];
+  hasMore: boolean;
 }
 
 export interface FeedbackInput {
@@ -20,6 +41,16 @@ export interface FeedbackInput {
 
 export const supportApi = {
   contacts: () => http.get<SupportContacts>("/support/contacts"),
+  chat: (before?: string) =>
+    http.get<ChatHistory>(`/support/chat${before ? `?before=${encodeURIComponent(before)}` : ""}`),
+  attach: (clientId: string, text: string, file: File) => {
+    const form = new FormData();
+    form.append("id", clientId);
+    form.append("text", text);
+    form.append("file", file, file.name);
+    return http.postForm<ChatMessage>("/support/chat/attachments", form);
+  },
+  download: (messageId: string) => http.getBlob(`/support/chat/attachments/${encodeURIComponent(messageId)}`),
   sendFeedback: (input: FeedbackInput) => {
     const form = new FormData();
     form.append("topic", input.topic);

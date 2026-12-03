@@ -1,7 +1,7 @@
 import { http } from "@/shared/lib/index.js";
 
 export const NOTIFICATION_KINDS = [
-  "KPI_MET", "PROJECT_CREATED", "TASK_ASSIGNED", "TASK_UPDATED", "DOCUMENT_ADDED", "TASK_DUE_SOON", "TASK_MENTIONED",
+  "KPI_MET", "PROJECT_CREATED", "TASK_ASSIGNED", "TASK_UPDATED", "DOCUMENT_ADDED", "TASK_DUE_SOON", "TASK_MENTIONED", "SUPPORT_REPLY",
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

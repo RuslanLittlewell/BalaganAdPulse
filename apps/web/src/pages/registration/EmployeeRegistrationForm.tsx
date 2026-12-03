@@ -51,7 +51,9 @@ export function EmployeeRegistrationForm({ code, knownEmail = null }: EmployeeRe
       await stashAvatar(email, avatar);
       setSentTo(email);
     } catch (error) {
-      setFailure(error instanceof ApiError ? error.message : t("state.error.title"));
+      setFailure(error instanceof ApiError
+          ? (error.status === 409 ? t("auth.email.taken") : error.message)
+          : t("state.error.title"));
     }
   });
 

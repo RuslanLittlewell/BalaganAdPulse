@@ -1,6 +1,6 @@
 import type { Clock } from "#shared/application/index.js";
 import type { IsoDateRange, KpiFigures, KpiInput } from "#modules/kpi/index.js";
-import type { AddressedNotification, NewNotification, NotificationView } from "../domain/notification.js";
+import type { AddressedNotification, NewNotification, NotificationKind, NotificationView } from "../domain/notification.js";
 import type { NotificationHub } from "./notification-hub.js";
 
 export interface NotificationRepository {
@@ -11,6 +11,7 @@ export interface NotificationRepository {
   unreadCount(recipientId: string): Promise<number>;
   markRead(recipientId: string, id: string, at: Date): Promise<boolean>;
   markAllRead(recipientId: string, at: Date): Promise<void>;
+  markKindRead(recipientId: string, kind: NotificationKind, at: Date): Promise<void>;
 }
 
 export interface NotificationRecipients {

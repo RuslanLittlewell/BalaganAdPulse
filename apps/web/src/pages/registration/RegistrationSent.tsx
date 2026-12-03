@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { Button } from "@/shared/ui/index.js";
 import { t } from "@/shared/config/index.js";
 
 export function RegistrationSent({ email }: { email: string }) {
@@ -7,12 +8,9 @@ export function RegistrationSent({ email }: { email: string }) {
       <p role="status" className="text-sm text-muted-foreground">
         {t("registration.sent").replace("{email}", email)}
       </p>
-      <Link
-        to="/login"
-        className="self-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-      >
-        {t("auth.backToLogin")}
-      </Link>
+      <Button asChild className="h-9">
+        <Link to="/login">{t("auth.backToLogin")}</Link>
+      </Button>
     </div>
   );
 }

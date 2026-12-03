@@ -7,6 +7,7 @@ enum NotificationKind {
   TASK_DUE_SOON
   TASK_MENTIONED
   LEAD_MENTIONED
+  SUPPORT_REPLY
 
   @@map("notification_kind")
 }

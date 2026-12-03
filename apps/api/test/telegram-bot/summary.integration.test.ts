@@ -10,7 +10,7 @@ import { summaryReads } from "../../src/composition/wiring/telegram-bot.js";
 import { createSummaryUseCases } from "../../src/modules/telegram-bot/index.js";
 import { PrismaTelegramLinks, PrismaTelegramMembers } from "../../src/modules/telegram-bot/infrastructure/prisma-telegram.js";
 import { grantAccess, signInAs } from "../helpers/auth.js";
-import { resetDb, seedCampaign, seedProject } from "../helpers/db.js";
+import { kpiList, resetDb, seedCampaign, seedProject } from "../helpers/db.js";
 
 const ANNA = 4242;
 const BORIS = 4343;
@@ -65,7 +65,7 @@ beforeEach(async () => {
     data: { campaignId: campaign.id, date: new Date("2026-09-30T00:00:00.000Z"), spend: 9999, conversions: 99 },
   });
   await prisma.projectKpi.create({
-    data: { projectId, position: 0, metric: "CONVERSIONS", target: 31, updatedAt: new Date() },
+    data: { ...(await kpiList(projectId)), position: 0, metric: "CONVERSIONS", target: 31, updatedAt: new Date() },
   });
   await grantAccess(boris.membership!.id, clientId);
   await link(anna.membership!.id, ANNA);

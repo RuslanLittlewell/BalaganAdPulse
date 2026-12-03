@@ -4,7 +4,7 @@ import { kpiApi, projectKpisApi, type KpiInput, type ProjectKpiInput, type Singl
 export const kpiKey = (scope: SingleKpiScope) =>
   ["kpi", scope.kind, scope.kind === "organization" ? null : scope.id] as const;
 
-export const projectKpisKey = (projectId: string) => ["kpi", "project", projectId] as const;
+export const projectKpisKey = (projectId: string, month?: string) => ["kpi", "project", projectId, month ?? "current"] as const;
 
 export function useKpi(scope: SingleKpiScope | undefined) {
   return useQuery({
@@ -32,10 +32,10 @@ export function useClearKpi(scope: SingleKpiScope) {
   });
 }
 
-export function useProjectKpis(projectId: string | undefined) {
+export function useProjectKpis(projectId: string | undefined, month?: string) {
   return useQuery({
-    queryKey: projectId ? projectKpisKey(projectId) : ["kpi", "project", "none"],
-    queryFn: ({ signal }) => projectKpisApi.read(projectId!, signal),
+    queryKey: projectId ? projectKpisKey(projectId, month) : ["kpi", "project", "none"],
+    queryFn: ({ signal }) => projectKpisApi.read(projectId!, month, signal),
     enabled: projectId !== undefined,
   });
 }

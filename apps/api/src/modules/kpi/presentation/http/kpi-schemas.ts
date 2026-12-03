@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CHANNELS, RESULT_TYPES } from '#modules/campaigns/index.js';
-import { KPI_METRICS, MANUAL_KPI, MAX_PROJECT_KPIS } from '#modules/kpi/domain/kpi.js';
+import { isKpiMonth, KPI_METRICS, MANUAL_KPI, MAX_PROJECT_KPIS } from '#modules/kpi/domain/kpi.js';
 
 const amount = z.string().regex(/^\d{1,14}(\.\d{1,4})?$/);
 const target = amount.refine((value) => Number(value) > 0, 'Target must be positive');
@@ -36,3 +36,7 @@ export const projectKpiSchema = z.union([
   z.object({ metric: z.enum(KPI_METRICS), target: z.string(), resultType: z.enum(RESULT_TYPES).optional(), ...stored }),
   z.object({ metric: z.literal(MANUAL_KPI), name: z.string(), value: z.string(), target: z.string(), ...stored }),
 ]);
+
+export const projectKpiQuerySchema = z.object({
+  month: z.string().refine(isKpiMonth, 'month must be a calendar month written as YYYY-MM').optional(),
+});

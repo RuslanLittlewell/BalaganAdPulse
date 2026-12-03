@@ -8,7 +8,7 @@ import {
   PrismaProjectKpiStandings,
 } from "../../src/modules/notifications/infrastructure/prisma-notifications.js";
 import { PrismaMetricRepository } from "../../src/modules/campaigns/infrastructure/prisma-metric-repository.js";
-import { resetDb, seedCampaign, seedProject } from "../helpers/db.js";
+import { kpiList, resetDb, seedCampaign, seedProject } from "../helpers/db.js";
 import { grantAccess, signInAs, signInAsOutsider } from "../helpers/auth.js";
 
 const repository = new PrismaNotificationRepository(prisma, "Europe/Minsk");
@@ -172,7 +172,7 @@ describe("stored notifications", () => {
 
 describe("a project's standing this month", () => {
   it("sums its campaigns' days within the month so far", async () => {
-    await prisma.projectKpi.create({ data: { projectId, position: 0, metric: "CONVERSIONS", target: "62", updatedAt: new Date() } });
+    await prisma.projectKpi.create({ data: { ...(await kpiList(projectId)), position: 0, metric: "CONVERSIONS", target: "62", updatedAt: new Date() } });
     const campaign = await seedCampaign(projectId);
     const day = (date: string, conversions: number, spend: number) =>
       ({ campaignId: campaign.id, date: new Date(`${date}T00:00:00Z`), conversions, spend });
@@ -186,8 +186,17 @@ describe("a project's standing this month", () => {
     expect(standing?.figures).toMatchObject({ conversions: 30, spend: 300, cpa: 10 });
   });
 
+  it("reads the KPIs of the month the range ends in", async () => {
+    await prisma.projectKpi.create({ data: { ...(await kpiList(projectId, "2026-09")), position: 0, metric: "CONVERSIONS", target: "62", updatedAt: new Date() } });
+    await prisma.projectKpi.create({ data: { ...(await kpiList(projectId, "2026-10")), position: 0, metric: "SPEND", target: "500", updatedAt: new Date() } });
+
+    const kpis = (await standings.read(projectId, OCTOBER_SO_FAR)).map(({ kpi }) => kpi);
+
+    expect(kpis).toEqual([{ metric: "SPEND", target: "500.0000" }]);
+  });
+
   it("measures a KPI naming an account on that account's campaigns alone", async () => {
-    const base = { projectId, target: "62", updatedAt: new Date() };
+    const base = { ...(await kpiList(projectId)), target: "62", updatedAt: new Date() };
     await prisma.projectKpi.createMany({ data: [
       { ...base, position: 0, metric: "CONVERSIONS", channel: "META", sourceAccountId: "act_1" },
       { ...base, position: 1, metric: "CONVERSIONS" },
@@ -207,7 +216,7 @@ describe("a project's standing this month", () => {
 
   it("reads a KPI set by hand with its name and value", async () => {
     await prisma.projectKpi.create({ data: {
-      projectId, position: 0, metric: "MANUAL", target: "40", name: "Продажи", value: "50", updatedAt: new Date(),
+      ...(await kpiList(projectId)), position: 0, metric: "MANUAL", target: "40", name: "Продажи", value: "50", updatedAt: new Date(),
     } });
 
     expect((await standings.read(projectId, OCTOBER_SO_FAR)).map(({ kpi }) => kpi)).toEqual([{
@@ -216,7 +225,7 @@ describe("a project's standing this month", () => {
   });
 
   it("reads every enabled KPI in order and none that is switched off", async () => {
-    const base = { projectId, target: "10", updatedAt: new Date() };
+    const base = { ...(await kpiList(projectId)), target: "10", updatedAt: new Date() };
     await prisma.projectKpi.createMany({ data: [
       { ...base, position: 0, metric: "CONVERSIONS" },
       { ...base, position: 1, metric: "CPA", enabled: false },
@@ -228,7 +237,7 @@ describe("a project's standing this month", () => {
 
   it("reads a KPI on one result type with the project's results by type", async () => {
     await prisma.projectKpi.create({ data: {
-      projectId, position: 0, metric: "RESULTS", target: "300", resultType: "MESSAGES", updatedAt: new Date(),
+      ...(await kpiList(projectId)), position: 0, metric: "RESULTS", target: "300", resultType: "MESSAGES", updatedAt: new Date(),
     } });
     const campaign = await seedCampaign(projectId, "Сообщения", "META");
     const adSet = await prisma.adSet.create({ data: { campaignId: campaign.id, name: "Группа", optimizationGoal: "CONVERSATIONS", position: 0 } });
@@ -242,14 +251,14 @@ describe("a project's standing this month", () => {
   });
 
   it("is nothing for a project whose KPIs are not tracked", async () => {
-    await prisma.projectKpi.create({ data: { projectId, position: 0, metric: "CONVERSIONS", target: "62", updatedAt: new Date() } });
+    await prisma.projectKpi.create({ data: { ...(await kpiList(projectId)), position: 0, metric: "CONVERSIONS", target: "62", updatedAt: new Date() } });
     await prisma.project.update({ where: { id: projectId }, data: { kpiTracked: false } });
 
     expect(await standings.read(projectId, OCTOBER_SO_FAR)).toEqual([]);
   });
 
   it("is nothing when every KPI is switched off", async () => {
-    await prisma.projectKpi.create({ data: { projectId, position: 0, metric: "CPA", target: "10", enabled: false, updatedAt: new Date() } });
+    await prisma.projectKpi.create({ data: { ...(await kpiList(projectId)), position: 0, metric: "CPA", target: "10", enabled: false, updatedAt: new Date() } });
 
     expect(await standings.read(projectId, OCTOBER_SO_FAR)).toEqual([]);
   });

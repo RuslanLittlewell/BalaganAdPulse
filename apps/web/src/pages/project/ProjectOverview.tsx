@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { MetaIntegration, useIntegrations } from "@/features/meta-integration/index.js";
-import { EmptyState, Skeleton, Switch, Tabs, useAlerts } from "@/shared/ui/index.js";
+import { AddChip, EmptyState, Skeleton, Switch, Tabs, useAlerts } from "@/shared/ui/index.js";
 import { t } from "@/shared/config/index.js";
 import { cn, projectPath, useShareScope } from "@/shared/lib/index.js";
 import { useSourceMemory, type Project } from "@/entities/project/index.js";
@@ -11,7 +11,7 @@ import {
 } from "@/entities/campaign/index.js";
 import { ACTIVE_TASK_COLUMNS, useTasks } from "@/entities/task/index.js";
 import { crmTotalsOf, useBoardStageCounts, useProjectCrmFigures } from "@/entities/lead/index.js";
-import { kpiInputOf, MANUAL_KPI, useProjectKpis, type KpiAccount } from "@/entities/kpi/index.js";
+import { kpiInputOf, MANUAL_KPI, pastKpiMonth, useProjectKpis, type KpiAccount } from "@/entities/kpi/index.js";
 import { tilesOf, useChooseSummaryTiles, useSummaryTiles } from "@/entities/summary-tiles/index.js";
 import { PeriodControl, compareRange, usePeriod } from "@/features/period/index.js";
 import { campaignTone } from "./campaignTone.js";
@@ -64,7 +64,7 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
   const previousCrmFigures = useProjectCrmFigures(previousRange, { enabled: countsLeads });
   const shared = useShareScope();
   const readsKpi = useCan("read", "kpi") || shared !== null;
-  const projectKpis = useProjectKpis(readsKpi ? projectId : undefined);
+  const projectKpis = useProjectKpis(readsKpi ? projectId : undefined, pastKpiMonth(range));
   const tiles = useSummaryTiles(
     projectId ? { kind: "project", id: projectId } : undefined,
   );
@@ -73,6 +73,7 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
     id: projectId ?? "",
   });
   const [opened, setOpened] = useState<OpenedTask>({ mode: "closed" });
+  const [configuringTiles, setConfiguringTiles] = useState(false);
   const tracksTasks = useModuleEnabled("TASKS");
   const tasks = useTasks({ projectId, enabled: projectId != null && tracksTasks });
   const raisesTasks = useCan("create", "task");
@@ -202,9 +203,14 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
           {previewing || !managesIntegrations ? null : <MetaIntegration key={project.id} projectId={project.id} />}
 
           <div className={cn("flex flex-wrap items-center justify-between gap-2", !previewing && "border-t pt-2")}>
-            <h2 className="text-sm font-semibold text-foreground">
-              {t("project.metrics")}
-            </h2>
+            <div className="flex flex-wrap items-center gap-4">
+              <h2 className="text-xl font-semibold text-foreground">
+                {t("project.metrics")}
+              </h2>
+              {arrangesSummary && tiles.data && !previewing && !chosenSite ? (
+                <AddChip label={t("summary.add")} onClick={() => setConfiguringTiles(true)} />
+              ) : null}
+            </div>
             <PeriodControl timezone={(integrations.data?.find((connection) => connection.provider === "META") ?? integrations.data?.[0])?.timezone} />
           </div>
 
@@ -221,6 +227,7 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
                     })
                 : undefined
             }
+            configure={{ open: configuringTiles, onOpenChange: setConfiguringTiles }}
             range={range}
             performance={chosenAccount ? campaigns.data && accountTotals(chosenAccount) : summary.data}
             crmEnabled={countsLeads}

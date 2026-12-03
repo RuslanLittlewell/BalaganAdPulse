@@ -18,21 +18,32 @@ enum KpiMetric {
   @@map("kpi_metric")
 }
 
+model ProjectKpiMonth {
+  projectId String       @map("project_id")
+  project   Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  month     DateTime     @db.Date
+  kpis      ProjectKpi[]
+
+  @@id([projectId, month])
+  @@map("project_kpi_month")
+}
+
 model ProjectKpi {
-  id              String    @id @default(uuid())
-  projectId       String    @map("project_id")
-  project         Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  id              String          @id @default(uuid())
+  projectId       String          @map("project_id")
+  month           DateTime        @db.Date
+  list            ProjectKpiMonth @relation(fields: [projectId, month], references: [projectId, month], onDelete: Cascade)
   position        Int
   metric          KpiMetric
-  target          Decimal   @db.Decimal(18, 4)
+  target          Decimal         @db.Decimal(18, 4)
   name            String?
-  value           Decimal?  @db.Decimal(18, 4)
-  enabled         Boolean   @default(true)
-  resultType      String?   @map("result_type")
+  value           Decimal?        @db.Decimal(18, 4)
+  enabled         Boolean         @default(true)
+  resultType      String?         @map("result_type")
   channel         Channel?
-  sourceAccountId String?   @map("source_account_id")
-  updatedAt       DateTime  @map("updated_at")
+  sourceAccountId String?         @map("source_account_id")
+  updatedAt       DateTime        @map("updated_at")
 
-  @@index([projectId, position])
+  @@index([projectId, month, position])
   @@map("project_kpi")
 }

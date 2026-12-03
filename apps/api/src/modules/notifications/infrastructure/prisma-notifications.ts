@@ -185,10 +185,17 @@ export class PrismaProjectKpiStandings implements ProjectKpiStandings {
   ) {}
 
   async read(projectId: string, range: IsoDateRange): Promise<MeasuredKpi[]> {
-    const rows = await this.prisma.projectKpi.findMany({
-      where: { projectId, enabled: true, project: { kpiTracked: true } }, orderBy: { position: "asc" },
-      select: { metric: true, target: true, name: true, value: true, resultType: true, channel: true, sourceAccountId: true },
+    const list = await this.prisma.projectKpiMonth.findFirst({
+      where: { projectId, month: { lte: new Date(`${range.to.slice(0, 7)}-01T00:00:00.000Z`) }, project: { kpiTracked: true } },
+      orderBy: { month: "desc" },
+      select: {
+        kpis: {
+          where: { enabled: true }, orderBy: { position: "asc" },
+          select: { metric: true, target: true, name: true, value: true, resultType: true, channel: true, sourceAccountId: true },
+        },
+      },
     });
+    const rows = list?.kpis ?? [];
     const measured = new Map<string, Promise<KpiFigures>>();
     const figuresFor = (account: KpiAccount | null) => {
       const key = account ? `${account.channel}:${account.accountId}` : "";

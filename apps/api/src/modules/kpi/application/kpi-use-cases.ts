@@ -3,7 +3,7 @@ import { AppError } from '#shared/domain/index.js';
 import type { ActorContext, UnitOfWork } from '#shared/application/index.js';
 import type { AuditWriter } from '#modules/audit/index.js';
 import {
-  accountKey, crowdsAnAccount, isTypedKpiMetric, MANUAL_KPI, MAX_PROJECT_KPIS, normalizeAmount,
+  accountKey, crowdsAnAccount, isKpiMonth, isTypedKpiMetric, kpiMonthIn, MANUAL_KPI, MAX_PROJECT_KPIS, normalizeAmount,
   type Kpi, type KpiInput, type KpiLevel, type KpiOwner, type NewProjectKpi, type ProjectKpiInput,
 } from '../domain/kpi.js';
 import type { KpiReach, KpiRepository, ProjectKpiEvents, ProjectKpiRepository } from './ports.js';
@@ -43,8 +43,11 @@ export function createKpiUseCases(d: {
   audit: AuditWriter;
   unitOfWork: UnitOfWork;
   clock: { now(): Date };
+  timeZone: string;
   events: ProjectKpiEvents;
 }) {
+  const currentMonth = () => kpiMonthIn(d.clock.now(), d.timeZone);
+
   async function ownerOf(actor: ActorContext, level: KpiLevel): Promise<KpiOwner> {
     if (level.kind === 'organization') {
       if (!can(actor, 'update', 'organization')) throw new AppError('forbidden', 'Your role may not manage the organization KPI');
@@ -100,10 +103,11 @@ export function createKpiUseCases(d: {
     async clear(actor: ActorContext, level: KpiLevel) {
       await change(actor, level, null);
     },
-    async listProject(actor: ActorContext, projectId: string) {
+    async listProject(actor: ActorContext, projectId: string, month?: string) {
       if (!can(actor, "read", "kpi")) throw new AppError("forbidden", "Your role may not read KPIs");
+      if (month !== undefined && !isKpiMonth(month)) throw new AppError('validation', 'month must be a calendar month written as YYYY-MM');
       await reachableProject(actor, projectId);
-      return d.projectKpis.list(projectId);
+      return d.projectKpis.list(projectId, month ?? currentMonth());
     },
     async replaceProject(actor: ActorContext, projectId: string, inputs: readonly ProjectKpiInput[]) {
       const project = await reachableProject(actor, projectId);
@@ -113,11 +117,12 @@ export function createKpiUseCases(d: {
       }
       inputs.forEach(assertResultType);
       const now = d.clock.now();
+      const month = kpiMonthIn(now, d.timeZone);
       const next = inputs.map(({ enabled, account, ...input }) => ({ ...normalized(input, now), enabled, account }));
-      const before = await d.projectKpis.list(projectId);
+      const before = await d.projectKpis.list(projectId, month);
       if (before.length === 0 && next.length === 0) return [];
       await d.unitOfWork.run(async (context) => {
-        await d.projectKpis.replace(context, projectId, next);
+        await d.projectKpis.replace(context, projectId, month, next);
         await d.audit.append(context, {
           action: 'UPDATE', entityType: 'project', entityId: projectId,
           clientId: project.clientId, projectId, campaignId: null,
@@ -129,7 +134,7 @@ export function createKpiUseCases(d: {
         }, actor);
       });
       if (next.length > 0) d.events.changed(projectId, actor);
-      return d.projectKpis.list(projectId);
+      return d.projectKpis.list(projectId, month);
     },
   };
 }

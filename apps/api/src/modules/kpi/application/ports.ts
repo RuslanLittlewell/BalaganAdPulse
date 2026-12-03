@@ -7,8 +7,8 @@ export interface KpiRepository {
 }
 
 export interface ProjectKpiRepository {
-  list(projectId: string): Promise<ProjectKpi[]>;
-  replace(context: TransactionContext, projectId: string, kpis: readonly NewProjectKpi[]): Promise<void>;
+  list(projectId: string, month: string): Promise<ProjectKpi[]>;
+  replace(context: TransactionContext, projectId: string, month: string, kpis: readonly NewProjectKpi[]): Promise<void>;
 }
 
 export interface ProjectKpiEvents {

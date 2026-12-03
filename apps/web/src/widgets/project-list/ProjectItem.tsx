@@ -63,6 +63,7 @@ export function ProjectItem({
   return (
     <ListItem
       bordered={false}
+      dense
       selected={selected}
       leading={<ProjectAvatar project={project} size="sm" />}
       marker={MARKER[tone]}
@@ -72,8 +73,8 @@ export function ProjectItem({
       onClick={onOpen}
     >
       <span className="grid min-w-0 text-left">
-        <span className="truncate">{project.name}</span>
-        <span className="truncate text-xs text-muted-foreground">{clientName}</span>
+        <span className="truncate text-sm leading-tight">{project.name}</span>
+        <span className="truncate text-xs leading-tight text-muted-foreground">{clientName}</span>
       </span>
     </ListItem>
   );

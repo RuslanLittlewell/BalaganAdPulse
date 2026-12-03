@@ -35,5 +35,5 @@ export interface ReachableProject {
 
 export interface ProjectReach {
   isReachable(actor: ActorContext, projectId: string): Promise<boolean>;
-  listReachable(actor: ActorContext): Promise<ReachableProject[]>;
+  listReachable(actor: ActorContext, kpiMonth: Date): Promise<ReachableProject[]>;
 }

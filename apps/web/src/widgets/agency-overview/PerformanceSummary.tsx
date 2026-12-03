@@ -69,6 +69,7 @@ import { ChangeLine } from "./ChangeLine.js";
 export interface PerformanceSummaryProps {
   tiles: readonly SummaryTile[];
   onTilesChange?: (tiles: SummaryTile[]) => void;
+  configure?: { open: boolean; onOpenChange: (open: boolean) => void };
   range: { from: string; to: string };
   performance?: Performance;
   previous?: Performance;
@@ -196,6 +197,7 @@ function totalsOf(currencyPerformances: CurrencyPerformance[] | undefined, perfo
 export function PerformanceSummary({
   tiles,
   onTilesChange,
+  configure,
   range,
   performance,
   previous,
@@ -255,7 +257,9 @@ export function PerformanceSummary({
       hint: previousValue === null ? changeOf(tile, () => "—") : changeOf(tile, () => was(previousValue, unit)),
     };
   };
-  const [configuring, setConfiguring] = useState(false);
+  const [ownConfiguring, setOwnConfiguring] = useState(false);
+  const configuring = configure?.open ?? ownConfiguring;
+  const setConfiguring = configure?.onOpenChange ?? setOwnConfiguring;
   const [drag, setDragState] = useState<TileDrag | null>(null);
   const [dropped, setDropped] = useState<{ order: SummaryTile[]; from: string } | null>(null);
   const dragRef = useRef<TileDrag | null>(null);
@@ -502,7 +506,7 @@ export function PerformanceSummary({
           className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
         >
           {shown.map(cell)}
-          {configurable ? (
+          {configurable && !configure ? (
             <AddTile
               label={t("summary.configure")}
               onClick={() => setConfiguring(true)}

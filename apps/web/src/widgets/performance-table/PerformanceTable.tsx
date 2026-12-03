@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type UIEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   ChevronRightIcon,
   EllipsisVerticalIcon,
@@ -90,8 +90,6 @@ export interface PerformanceTableProps {
 }
 
 const NO_EXTRA_COLUMNS: readonly ExtraColumn[] = [];
-const ESTIMATED_ROW_HEIGHT = 53;
-const OVERSCAN = 5;
 
 const NAME_COLUMN = "name";
 
@@ -124,55 +122,44 @@ function shownRows(rows: readonly PerformanceRow[], expanded: ReadonlySet<string
   });
 }
 
-function useRowWindow(total: number, limit: number | undefined) {
+function useScrollCap(total: number, limit: number | undefined) {
   const scroller = useRef<HTMLDivElement>(null);
-  const [rowHeight, setRowHeight] = useState(ESTIMATED_ROW_HEIGHT);
-  const [frame, setFrame] = useState(0);
-  const [first, setFirst] = useState(0);
-  const windowed = limit != null && total > limit;
+  const [maxHeight, setMaxHeight] = useState<number | undefined>(undefined);
+  const capped = limit != null && total > limit;
 
   useLayoutEffect(() => {
     const element = scroller.current;
     const table = element?.querySelector("table");
-    if (!windowed || !element || !table) return;
+    if (!capped || limit == null || !element || !table) {
+      setMaxHeight(undefined);
+      return;
+    }
     const measure = () => {
-      const row = element.querySelector("tbody tr[aria-rowindex]")?.getBoundingClientRect().height ?? 0;
-      if (row > 0) setRowHeight(row);
-      const head = element.querySelector("thead")?.getBoundingClientRect().height ?? 0;
+      const last = element.querySelectorAll("tbody tr")[limit - 1];
+      if (!last) return;
+      const bottom = last.getBoundingClientRect().bottom - table.getBoundingClientRect().top;
       const foot = element.querySelector("tfoot")?.getBoundingClientRect().height ?? 0;
-      setFrame(head + foot + element.offsetHeight - element.clientHeight);
+      setMaxHeight(bottom + foot + element.offsetHeight - element.clientHeight);
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(table);
     return () => observer.disconnect();
-  }, [windowed]);
+  }, [capped, limit]);
 
   const reveal = useCallback((index: number) => {
     const element = scroller.current;
-    if (!windowed || limit == null || !element || (index >= first && index < first + limit)) return;
-    const top = Math.max(0, index - Math.floor(limit / 2)) * rowHeight;
-    element.scrollTop = top;
-    setFirst(Math.floor(top / rowHeight));
-  }, [windowed, limit, first, rowHeight]);
+    const row = element?.querySelectorAll<HTMLElement>("tbody tr")[index];
+    if (!capped || !element || !row) return;
+    const head = element.querySelector("thead")?.getBoundingClientRect().height ?? 0;
+    const foot = element.querySelector("tfoot")?.getBoundingClientRect().height ?? 0;
+    const top = row.getBoundingClientRect().top - element.getBoundingClientRect().top;
+    const height = row.getBoundingClientRect().height;
+    if (top >= head && top + height <= element.clientHeight - foot) return;
+    element.scrollTop += top - (head + element.clientHeight - foot - height) / 2;
+  }, [capped]);
 
-  if (!windowed) {
-    return { scroller, windowed, start: 0, end: total, before: 0, after: 0, reveal };
-  }
-  const start = Math.max(0, first - OVERSCAN);
-  const end = Math.min(total, first + limit + OVERSCAN);
-  return {
-    scroller,
-    windowed,
-    start,
-    end,
-    before: start * rowHeight,
-    after: (total - end) * rowHeight,
-    maxHeight: frame + limit * rowHeight,
-    onScroll: (event: UIEvent<HTMLDivElement>) =>
-      setFirst(Math.floor(event.currentTarget.scrollTop / rowHeight)),
-    reveal,
-  };
+  return { scroller, maxHeight, reveal };
 }
 
 const RESERVED_COLUMN_WIDTH = 40;
@@ -359,7 +346,7 @@ function Name({
   return (
     <TableHead
       scope="row"
-      className="sticky left-0 z-10 overflow-hidden bg-muted/50 font-normal shadow-[inset_0_1px_0_var(--border)] backdrop-blur-xl group-data-[highlighted=true]:bg-primary/20"
+      className="sticky left-0 z-10 overflow-hidden table-sticky font-normal shadow-[inset_0_1px_0_var(--border)] group-[:hover:not([data-highlighted=true])]:table-sticky-hover group-data-[highlighted=true]:table-sticky-highlighted"
       style={{
         paddingLeft: depth === 0 ? undefined : `${depth * 1.5 + 0.75}rem`,
       }}
@@ -411,9 +398,9 @@ export function PerformanceTable({
   }, [inherit, tableKey, inheritFrom]);
   const sorting = useSortState();
   const shown = shownRows(sortTree(rows, sorting.sort), expanded);
-  const rowWindow = useRowWindow(shown.length, visibleRows);
+  const scrollCap = useScrollCap(shown.length, visibleRows);
   const highlightedIndex = highlightedId == null ? -1 : shown.findIndex(({ row }) => row.id === highlightedId);
-  const { reveal } = rowWindow;
+  const { reveal } = scrollCap;
   useEffect(() => {
     if (highlightedIndex >= 0) reveal(highlightedIndex);
   }, [highlightedIndex, reveal]);
@@ -487,8 +474,7 @@ export function PerformanceTable({
     );
   }
 
-  const spanned = figures.length + 2;
-  const renderRow = ({ key, row, depth }: ShownRow, index: number): ReactNode => {
+  const renderRow = ({ key, row, depth }: ShownRow): ReactNode => {
     const expandable = row.expandable ?? row.children != null;
     const activate = expandable
       ? () => toggle(row.id)
@@ -501,7 +487,6 @@ export function PerformanceTable({
     return (
       <TableRow
         key={key}
-        aria-rowindex={rowWindow.windowed ? index + 2 : undefined}
         data-highlighted={highlighted ? "true" : undefined}
         onClick={activate}
         className={cn(
@@ -527,23 +512,14 @@ export function PerformanceTable({
       </TableRow>
     );
   };
-  const spacer = (height: number) =>
-    height > 0 ? (
-      <tr aria-hidden>
-        <td colSpan={spanned} className="p-0" style={{ height }} />
-      </tr>
-    ) : null;
-
   return (
     <div
-      ref={rowWindow.scroller}
-      onScroll={rowWindow.onScroll}
+      ref={scrollCap.scroller}
       className="min-h-0 overflow-auto rounded-lg border border-border"
-      style={{ maxHeight: rowWindow.maxHeight }}
+      style={{ maxHeight: scrollCap.maxHeight }}
     >
       <table
         data-slot="table"
-        aria-rowcount={rowWindow.windowed ? shown.length + (totals != null ? 2 : 1) : undefined}
         className="w-full table-fixed caption-bottom text-sm"
         style={{
           width:
@@ -560,13 +536,13 @@ export function PerformanceTable({
           ))}
           <col />
         </colgroup>
-        <TableHeader className="sticky top-0 z-20 [&_th]:backdrop-blur-xl">
-          <TableRow aria-rowindex={rowWindow.windowed ? 1 : undefined} className="bg-muted/50 hover:bg-muted/50">
+        <TableHeader className="sticky top-0 z-20 [&_th]:table-sticky">
+          <TableRow className="bg-muted/50 hover:bg-muted/50">
             <TableHead
               scope="col"
               aria-label={heading}
               aria-sort={ariaSortOf(sorting.directionOf(NAME_COLUMN))}
-              className="sticky left-0 z-10 pr-2 backdrop-blur-xl"
+              className="sticky left-0 z-10 pr-2"
             >
               <SortButton
                 label={heading}
@@ -659,16 +635,14 @@ export function PerformanceTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {spacer(rowWindow.before)}
-          {shown.slice(rowWindow.start, rowWindow.end).map((entry, offset) => renderRow(entry, rowWindow.start + offset))}
-          {spacer(rowWindow.after)}
+          {shown.map((entry) => renderRow(entry))}
         </TableBody>
         {totals != null && (
-          <TableFooter className="sticky bottom-0 z-20 [&_th]:backdrop-blur-xl [&_td]:backdrop-blur-xl">
-            <TableRow aria-rowindex={rowWindow.windowed ? shown.length + 2 : undefined} className="bg-muted/50 hover:bg-muted/50">
+          <TableFooter className="sticky bottom-0 z-20 [&_th]:table-sticky [&_td]:table-sticky">
+            <TableRow className="bg-muted/50 hover:bg-muted/50">
               <TableHead
                 scope="row"
-                className="sticky left-0 z-10 truncate font-medium shadow-[inset_0_1px_0_var(--border)] backdrop-blur-xl"
+                className="sticky left-0 z-10 truncate font-medium shadow-[inset_0_1px_0_var(--border)]"
               >
                 {t("metric.total")}
               </TableHead>

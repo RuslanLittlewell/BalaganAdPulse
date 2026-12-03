@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AddTile } from "@/shared/ui/index.js";
+import { AddChip } from "@/shared/ui/index.js";
 import { t } from "@/shared/config/index.js";
 import { useMembers } from "@/entities/membership/index.js";
 import { useProjects } from "@/entities/project/index.js";
@@ -24,9 +24,12 @@ export function TaskList({ title, tasks, onOpen, onCreate, empty }: TaskListProp
 
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+      <div className="flex flex-wrap items-center gap-4">
+        <h2 className="text-xl font-semibold text-foreground">{title}</h2>
+        {onCreate != null && <AddChip label={t("tasks.create")} onClick={onCreate} />}
+      </div>
       {failure ? <p role="alert" className="text-sm text-destructive">{failure}</p> : null}
-      {tasks.length === 0 && onCreate == null ? (
+      {tasks.length === 0 ? (
         <p className="rounded-lg border border-border p-5 text-center text-sm text-muted-foreground">
           {empty ?? t("tasks.empty")}
         </p>
@@ -47,11 +50,6 @@ export function TaskList({ title, tasks, onOpen, onCreate, empty }: TaskListProp
               />
             </li>
           ))}
-          {onCreate != null && (
-            <li className="min-w-0">
-              <AddTile label={t("tasks.create")} onClick={onCreate} className="h-full" />
-            </li>
-          )}
         </ul>
       )}
     </section>

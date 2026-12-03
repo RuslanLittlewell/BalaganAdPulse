@@ -89,10 +89,11 @@ export function useRefreshCampaign() {
     });
 }
 
-export function useProjectsSummary(range: DateRange) {
+export function useProjectsSummary(range: DateRange, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: keyed(PROJECTS_SUMMARY_KEY, range),
     queryFn: ({ signal }) => campaignsApi.projectsSummary(range, signal),
+    enabled: options.enabled ?? true,
   });
 }
 

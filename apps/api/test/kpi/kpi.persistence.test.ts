@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "../../src/shared/infrastructure/prisma.js";
 import { PrismaImportJobs } from "../../src/modules/integrations/infrastructure/prisma-import-jobs.js";
-import { resetDb, seedCampaign, seedProject } from "../helpers/db.js";
+import { kpiList, resetDb, seedCampaign, seedProject } from "../helpers/db.js";
 import { currentOrg, signInAs } from "../helpers/auth.js";
 
 beforeEach(resetDb);
@@ -34,7 +34,7 @@ describe("KPI storage", () => {
   it("keeps a project KPI's name and value with a KPI set by hand and nowhere else", async () => {
     const member = await signInAs();
     const { projectId } = await seedProject(member.user.id);
-    const base = { projectId, position: 0, target: "50", updatedAt: new Date() };
+    const base = { ...(await kpiList(projectId)), position: 0, target: "50", updatedAt: new Date() };
 
     await expect(prisma.projectKpi.create({ data: { ...base, metric: "MANUAL" } })).rejects.toThrow();
     await expect(prisma.projectKpi.create({ data: { ...base, metric: "MANUAL", name: "Продажи" } })).rejects.toThrow();
@@ -61,7 +61,7 @@ describe("KPI storage", () => {
     await prisma.organization.update({ where: { id: orgId }, data: { kpiMetric: "SPEND", kpiTarget: "1000", kpiUpdatedAt: new Date() } });
     await prisma.campaign.update({ where: { id: campaign.id }, data: { kpiMetric: "CPA", kpiTarget: "20", kpiUpdatedAt: new Date() } });
 
-    await prisma.projectKpi.create({ data: { projectId, position: 0, metric: "CONVERSIONS", target: "50", updatedAt: new Date() } });
+    await prisma.projectKpi.create({ data: { ...(await kpiList(projectId)), position: 0, metric: "CONVERSIONS", target: "50", updatedAt: new Date() } });
 
     await prisma.project.delete({ where: { id: projectId } });
 

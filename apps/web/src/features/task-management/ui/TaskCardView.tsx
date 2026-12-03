@@ -71,7 +71,7 @@ export function TaskCardView({
       ref={ref}
       style={style}
       className={cn(
-        "group relative flex shrink-0 flex-col overflow-hidden rounded-xl border border-border glass-card",
+        "group relative flex shrink-0 flex-col overflow-hidden rounded-xl border border-border bg-card/50",
         "py-2 pl-5 pr-2 text-left",
         "shadow-sm transition-[border-color,box-shadow,opacity] hover:border-border hover:shadow-md",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
@@ -123,18 +123,25 @@ export function TaskCardView({
         data-testid={`task-header-${task.id}`}
       >
         <span className="flex min-w-0 items-start gap-2">
-          {onToggleDone ? <TaskDoneCheck task={task} onToggle={onToggleDone} /> : null}
           <h3 className="min-w-0 line-clamp-3 text-sm font-medium leading-snug">{task.title}</h3>
         </span>
-        <span
-          data-testid={`task-priority-${task.id}`}
-          data-priority={task.priority}
-          className={cn(
-            "shrink-0 rounded-md px-1 py-0.5 text-2xs font-medium leading-tight",
-            PRIORITY_TONE[task.priority],
-          )}
-        >
-          {t(`tasks.priority.${task.priority}`)}
+        <span className="grid shrink-0 items-start justify-items-end">
+          <span
+            data-testid={`task-priority-${task.id}`}
+            data-priority={task.priority}
+            className={cn(
+              "col-start-1 row-start-1 rounded-md px-1 py-0.5 text-2xs font-medium leading-tight transition-opacity",
+              PRIORITY_TONE[task.priority],
+              onToggleDone && "group-hover:opacity-0 group-focus-within:opacity-0",
+            )}
+          >
+            {t(`tasks.priority.${task.priority}`)}
+          </span>
+          {onToggleDone ? (
+            <span className="col-start-1 row-start-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+              <TaskDoneCheck task={task} onToggle={onToggleDone} />
+            </span>
+          ) : null}
         </span>
       </div>
 

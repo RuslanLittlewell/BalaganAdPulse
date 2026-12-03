@@ -69,6 +69,8 @@ export type AdView = Ad & { readonly performance: TypedPerformance; readonly res
 
 const NOT_FOUND = "Campaign not found";
 
+const monthOf = (day: Date) => new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), 1));
+
 const typed = (performance: Performance, figures: readonly ResultTypeFigure[]): TypedPerformance =>
   ({ ...performance, resultTypes: sumByType(figures) });
 
@@ -288,7 +290,7 @@ export function createCampaignUseCases(dependencies: CampaignDependencies) {
       assertCanRead(actor);
       assertRange(range);
       const [projects, campaigns] = await Promise.all([
-        dependencies.projects.listReachable(actor),
+        dependencies.projects.listReachable(actor, monthOf(range.to)),
         dependencies.campaigns.listReachable(actor),
       ]);
       const campaignsByProject = groupedBy(campaigns, (campaign) => campaign.projectId);

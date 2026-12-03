@@ -1,5 +1,9 @@
 import { Fragment, useState } from "react";
 import {
+  kpiInputOf,
+  matchingKpi,
+  pastKpiMonth,
+  previousMonthRange,
   useKpi,
   useProjectKpis,
   type KpiFigures,
@@ -7,10 +11,11 @@ import {
   type ProjectKpi,
   type SingleKpiScope,
 } from "@/entities/kpi/index.js";
+import { figuresOfAccount, useProjectsSummary } from "@/entities/campaign/index.js";
 import { t } from "@/shared/config/index.js";
-import { type Currency } from "@/shared/lib/index.js";
+import { useShareScope, type Currency } from "@/shared/lib/index.js";
 import { MoveHandle, type TileMove } from "@/shared/ui/index.js";
-import { KpiCard } from "./KpiCard.js";
+import { KpiCard, type PreviousKpi } from "./KpiCard.js";
 import { isWholeProject, partHolds, type ProjectKpiPart } from "./kpiPart.js";
 import { KpiTargetDialog } from "./KpiTargetDialog.js";
 import { ProjectKpiDialog } from "./ProjectKpiDialog.js";
@@ -56,12 +61,23 @@ function ProjectKpiTiles({
   move,
   ...rest
 }: Omit<KpiTileProps, "scope"> & { projectId: string }) {
-  const kpis = useProjectKpis(projectId);
+  const month = pastKpiMonth(rest.range);
+  const kpis = useProjectKpis(projectId, month);
+  const shared = useShareScope();
+  const previousRange = previousMonthRange(rest.range);
+  const lastMonth = useProjectsSummary(previousRange, { enabled: !preview && shared === null });
   const [editing, setEditing] = useState(false);
   const listed: readonly ProjectKpi[] = kpis.data ?? [];
   const held = listed.filter((kpi) => partHolds(part, kpi));
   const shownKpis = preview ? held.slice(0, 1) : held;
-  const controls = canEdit && !preview;
+  const controls = canEdit && !preview && month === undefined;
+  const previousOf = (kpi: ProjectKpi | null): PreviousKpi | undefined => {
+    const entry = lastMonth.data?.find((figures) => figures.projectId === projectId);
+    const before = kpi && kpiInputOf(matchingKpi(kpi, entry?.kpis));
+    return entry && before
+      ? { kpi: before, figures: figuresOfAccount(entry, kpi.account).performance, range: previousRange }
+      : undefined;
+  };
   const card = (kpi: ProjectKpi | null, key: string) => {
     const wholeProject = isWholeProject(part, kpi);
     const content = (
@@ -71,6 +87,7 @@ function ProjectKpiTiles({
         note={wholeProject ? t("kpi.wholeProject") : undefined}
         kpi={kpi}
         enabled={kpi?.enabled ?? true}
+        previous={preview ? undefined : previousOf(kpi)}
         pending={kpis.isPending}
         controls={controls}
         onEdit={() => setEditing(true)}

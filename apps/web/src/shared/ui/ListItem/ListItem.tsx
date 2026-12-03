@@ -13,6 +13,7 @@ export interface ListItemProps {
   marker?: string;
   markerLabel?: string;
   bordered?: boolean;
+  dense?: boolean;
   children: ReactNode;
 }
 
@@ -25,18 +26,19 @@ export function ListItem({
   marker,
   markerLabel,
   bordered = true,
+  dense = false,
   children,
 }: ListItemProps) {
   return (
     <div
-      className={`group flex min-w-0 mb-1 items-center rounded-md border pr-2 transition-colors hover:bg-accent/60 data-[selected=true]:bg-accent relative ${bordered ? "" : "border-transparent"}`}
+      className={`group flex min-w-0 ${dense ? "mb-0.5" : "mb-1"} items-center rounded-md border pr-2 transition-colors hover:bg-accent/60 data-[selected=true]:bg-accent relative ${bordered ? "" : "border-transparent"}`}
       data-selected={selected}
     >
       <span className="absolute w-1 h-[75%] rounded-2xl right-1 top-1/2 -translate-y-1/2 block" style={{background: marker}}></span>
       {markerLabel && <span className="sr-only">{markerLabel}</span>}
       <Button
         variant="ghost"
-        className={`h-auto min-w-0 flex-1 justify-start gap-2 px-2 py-2 font-normal ${NO_OWN_HOVER}`}
+        className={`h-auto min-w-0 flex-1 justify-start gap-2 px-2 ${dense ? "py-1" : "py-2"} font-normal ${NO_OWN_HOVER}`}
         data-selected={selected}
         onClick={onClick}
       >

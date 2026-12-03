@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import { createApp } from "../../src/composition/app.js";
 import { prisma } from "../../src/shared/infrastructure/prisma.js";
-import { resetDb, seedCampaign, seedProject } from "../helpers/db.js";
+import { backdateKpis, resetDb, seedCampaign, seedProject } from "../helpers/db.js";
 import { grantAccess, signInAs, signInAsOutsider } from "../helpers/auth.js";
 
 const app = createApp();
@@ -64,6 +64,7 @@ describe("GET /api/summary/projects", () => {
   it("carries each project's own KPIs beside its figures, in order, with their switches", async () => {
     await request(app).put(`/api/projects/${clinic.projectId}/kpis`).set(auth)
       .send([{ metric: "CONVERSIONS", target: "60" }, { metric: "CPA", target: "20", enabled: false }]);
+    await backdateKpis(clinic.projectId);
 
     const res = await read(auth);
 
@@ -84,6 +85,7 @@ describe("GET /api/summary/projects", () => {
       { metric: "SPEND", target: "500", account: { channel: "GOOGLE", accountId: "123" } },
       { metric: "CPA", target: "20" },
     ]);
+    await backdateKpis(clinic.projectId);
 
     const res = await read(auth);
 
@@ -108,6 +110,7 @@ describe("GET /api/summary/projects", () => {
 
   it("returns no KPIs for a project whose KPIs are not tracked, and its KPIs again once they are", async () => {
     await request(app).put(`/api/projects/${clinic.projectId}/kpis`).set(auth).send([{ metric: "CONVERSIONS", target: "60" }]);
+    await backdateKpis(clinic.projectId);
     await request(app).patch(`/api/projects/${clinic.projectId}`).set(auth).send({ kpiTracked: false });
 
     const left = (await read(auth)).body.find((entry: { projectId: string }) => entry.projectId === clinic.projectId);
@@ -122,6 +125,7 @@ describe("GET /api/summary/projects", () => {
   it("carries the name and value of a KPI set by hand", async () => {
     await request(app).put(`/api/projects/${clinic.projectId}/kpis`).set(auth)
       .send([{ metric: "MANUAL", name: "Продажи", value: "30", target: "50" }]);
+    await backdateKpis(clinic.projectId);
 
     const res = await read(auth);
 

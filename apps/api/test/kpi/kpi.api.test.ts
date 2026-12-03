@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import { createApp } from "../../src/composition/app.js";
 import { prisma } from "../../src/shared/infrastructure/prisma.js";
-import { resetDb, seedCampaign, seedProject } from "../helpers/db.js";
+import { backdateKpis, resetDb, seedCampaign, seedProject } from "../helpers/db.js";
 import { currentOrg, grantAccess, signInAs, signInAsOutsider } from "../helpers/auth.js";
 import { BUSINESS_EVENTS } from "../helpers/audit.js";
 
@@ -151,6 +151,7 @@ describe("the KPIs of a project", () => {
 
   it("travel with their result type to the dashboard figures", async () => {
     await request(app).put(projectKpis()).set(admin).send([{ metric: "RESULTS", target: "300", resultType: "MESSAGES" }]);
+    await backdateKpis(projectId);
 
     const res = await request(app).get("/api/summary/projects?from=2026-09-01&to=2026-09-30").set(admin);
     const project = res.body.find((entry: { projectId: string }) => entry.projectId === projectId);

@@ -118,14 +118,14 @@ describe("every response", () => {
     const policy = String(res.headers["content-security-policy"]).split("; ");
     expect(policy).toEqual(expect.arrayContaining([
       "default-src 'self'",
-      "script-src 'self'",
+      "script-src 'self' 'wasm-unsafe-eval'",
       "frame-src https://www.facebook.com https://*.facebook.com",
       "form-action 'self'",
       "object-src 'none'",
       "base-uri 'self'",
       "frame-ancestors 'none'",
     ]));
-    expect(policy.find((rule) => rule.startsWith("script-src"))).not.toMatch(/unsafe-inline|unsafe-eval/);
+    expect(policy.find((rule) => rule.startsWith("script-src"))).not.toMatch(/'unsafe-inline'|'unsafe-eval'/);
     expect(res.headers["x-powered-by"]).toBeUndefined();
   });
 });

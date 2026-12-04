@@ -1,6 +1,7 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 
 const AD_PREVIEW_FRAMES = "https://www.facebook.com https://*.facebook.com";
+const WEBASSEMBLY = " 'wasm-unsafe-eval'";
 
 function socketOrigin(appUrl: string | null): string {
   if (!appUrl) return "";
@@ -27,7 +28,7 @@ export function contentSecurityPolicy(appUrl: string | null, scriptSources = "")
 }
 
 export function createProtectiveHeaders(appUrl: string | null): RequestHandler {
-  const policy = contentSecurityPolicy(appUrl);
+  const policy = contentSecurityPolicy(appUrl, WEBASSEMBLY);
   return function protectiveHeaders(_req: Request, res: Response, next: NextFunction): void {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Frame-Options", "DENY");

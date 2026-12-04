@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { AccountProvider } from "../application/ports.js";
+import { deliveredByAds } from "../domain/delivery.js";
 import { ProviderError } from "../domain/integration.js";
 import type { ImportedCreative, ImportedEntity, ImportedMetric, ImportedStatus, PolledAd, Snapshot } from "../domain/snapshot.js";
 import type { IncomingLead } from "#modules/leads/index.js";
@@ -473,6 +474,6 @@ export class GraphProvider implements AccountProvider {
     const adSetMetrics = await this.metrics(accountId, token, "adset", from, to, signal);
     const adMetrics = await this.metrics(accountId, token, "ad", from, to, signal);
     const hierarchy = await this.recover(accountId, token, { campaigns, adSets, ads, campaignMetrics, adSetMetrics, adMetrics }, signal);
-    return { from, to, ...hierarchy };
+    return { from, to, ...deliveredByAds(hierarchy) };
   }
 }

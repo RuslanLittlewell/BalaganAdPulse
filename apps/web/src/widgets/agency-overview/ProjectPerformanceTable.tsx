@@ -4,13 +4,16 @@ import { projectPath } from "@/shared/lib/index.js";
 import { t } from "@/shared/config/index.js";
 import { useProjects, type Project } from "@/entities/project/index.js";
 import { EMPTY_PERFORMANCE, useProjectsSummary, type DateRange } from "@/entities/campaign/index.js";
-import { LEAD_STAGES, useProjectStageCounts } from "@/entities/lead/index.js";
+import { crmTotalsOf, LEAD_STAGES, useProjectCrmFigures, useProjectStageCounts } from "@/entities/lead/index.js";
 import { useModuleEnabled } from "@/features/auth/index.js";
 import { kpiTrend } from "./kpiTrend.js";
 import { projectKpiPercent, toneOfPercent, type ProjectTone } from "@/widgets/project-list/projectTone.js";
 import {
+  crmColumns,
+  crmFigures,
   crmStageColumns,
   crmStageFigures,
+  PerformanceColumns,
   PerformanceTable,
   type ExtraColumn,
   type PerformanceRow,
@@ -49,6 +52,7 @@ export function ProjectPerformanceTable({ range }: { range: DateRange }) {
   const figures = useProjectFigures(projects.data ?? [], range);
   const crm = useModuleEnabled("CRM");
   const stageCounts = useProjectStageCounts(range, { enabled: crm });
+  const crmReport = useProjectCrmFigures(range, { enabled: crm });
   const countsByProject = new Map((stageCounts.data ?? []).map((counts) => [counts.projectId, counts]));
 
   const rows: PerformanceRow[] = figures.map(({ project, performance, entry }) => {
@@ -68,18 +72,32 @@ export function ProjectPerformanceTable({ range }: { range: DateRange }) {
       tone: ROW_TONE[toneOfPercent(percent)],
       performance,
       currency: project.budgetCurrency,
-      extra: { kpi: percent, ...stageCounts },
+      extra: {
+        kpi: percent,
+        ...stageCounts,
+        ...(crm ? crmFigures(crmTotalsOf(crmReport.data, { projectId: project.id }), performance.spend) : {}),
+      },
     };
   });
+  const tableColumns = {
+    tableKey: "projects",
+    extraColumns: crm ? [KPI_COLUMN, ...crmColumns(), ...STAGE_COLUMNS] : [KPI_COLUMN],
+  };
 
   return (
-    <PerformanceTable
-      tableKey="projects"
-      heading={t("dashboard.project")}
-      rows={rows}
-      extraColumns={crm ? [KPI_COLUMN, ...STAGE_COLUMNS] : [KPI_COLUMN]}
-      empty={projects.isSuccess ? t("projects.empty.title") : undefined}
-      onOpen={(id) => navigate(`${projectPath(id)}${location.search}`)}
-    />
+    <div className="flex flex-col gap-2">
+      {rows.length > 0 && (
+        <div className="flex justify-end">
+          <PerformanceColumns {...tableColumns} />
+        </div>
+      )}
+      <PerformanceTable
+        {...tableColumns}
+        heading={t("dashboard.project")}
+        rows={rows}
+        empty={projects.isSuccess ? t("projects.empty.title") : undefined}
+        onOpen={(id) => navigate(`${projectPath(id)}${location.search}`)}
+      />
+    </div>
   );
 }

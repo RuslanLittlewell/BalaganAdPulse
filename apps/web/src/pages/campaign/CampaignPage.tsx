@@ -37,6 +37,7 @@ import {
   CAMPAIGN_LEAD_STAGES,
   crmStageColumns,
   crmStageFigures,
+  PerformanceColumns,
   PerformanceTable,
   resultTypeColumns,
   type PerformanceRow,
@@ -118,6 +119,15 @@ export function CampaignPage({ project }: { project?: Project } = {}) {
   const allAdSets = adSets.data ?? [];
   const listedAds = (adSetId: string) => runningFirst(adsBySet.get(adSetId) ?? [], runningOnly);
 
+  const tableColumns = {
+    tableKey: campaign.data?.sourceAccountId
+      ? `ad-sets:${campaign.data.channel}:${campaign.data.sourceAccountId}`
+      : "ad-sets",
+    inheritFrom: "ad-sets",
+    extraColumns: countsLeads
+      ? [...resultTypeColumns(offeredTypes), ...crmStageColumns(CAMPAIGN_LEAD_STAGES)]
+      : resultTypeColumns(offeredTypes),
+  };
   const rows: PerformanceRow[] = runningFirst(allAdSets, runningOnly).map((adSet) => ({
     id: adSet.id,
     name: adSet.name,
@@ -198,23 +208,20 @@ export function CampaignPage({ project }: { project?: Project } = {}) {
             {t("adSets.title")}
           </h2>
           {allAdSets.length > 0 && (
-            <label className="ml-auto flex items-center gap-2 text-sm">
-              <Switch checked={runningOnly} onCheckedChange={setRunningOnly} />
-              {t("campaigns.runningOnly")}
-            </label>
+            <div className="ml-auto flex items-center gap-4">
+              <label className="flex items-center gap-2 text-sm">
+                <Switch checked={runningOnly} onCheckedChange={setRunningOnly} />
+                {t("campaigns.runningOnly")}
+              </label>
+              <PerformanceColumns {...tableColumns} />
+            </div>
           )}
         </div>
         <PerformanceTable
-          tableKey={campaign.data?.sourceAccountId
-            ? `ad-sets:${campaign.data.channel}:${campaign.data.sourceAccountId}`
-            : "ad-sets"}
-          inheritFrom="ad-sets"
+          {...tableColumns}
           heading={t("adSets.one")}
           rows={rows}
           currency={currency}
-          extraColumns={countsLeads
-            ? [...resultTypeColumns(offeredTypes), ...crmStageColumns(CAMPAIGN_LEAD_STAGES)]
-            : resultTypeColumns(offeredTypes)}
           onExpandedChange={setOpenSets}
           onOpen={(adId) => {
             for (const [adSetId, ads] of adsBySet) {

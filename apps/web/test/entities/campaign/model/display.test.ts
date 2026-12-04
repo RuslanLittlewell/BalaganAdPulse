@@ -21,10 +21,10 @@ describe("channel and status names", () => {
 });
 
 describe("the metric columns", () => {
-  it("lists the six measured figures before the seven derived ratios", () => {
+  it("lists the six measured figures before the six derived ratios", () => {
     expect(METRIC_COLUMNS.map((column) => column.id)).toEqual([
       "spend", "impressions", "reach", "clicks", "conversions", "results",
-      "ctr", "cpc", "cpm", "cpa", "costPerResult", "roas", "frequency",
+      "ctr", "cpc", "cpm", "cpa", "costPerResult", "frequency",
     ]);
   });
 
@@ -39,7 +39,6 @@ describe("the metric columns", () => {
     expect(rendered.cpc).toBe("0,50 ₽");
     expect(rendered.results).toBe("80");
     expect(rendered.costPerResult).toBe("12,50 ₽");
-    expect(rendered.roas).toBe("4,00x");
     expect(rendered.frequency).toBe("2,50x");
   });
 

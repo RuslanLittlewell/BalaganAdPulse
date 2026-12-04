@@ -15,6 +15,7 @@ import { kpiInputOf, MANUAL_KPI, pastKpiMonth, useProjectKpis, type KpiAccount }
 import { tilesOf, useChooseSummaryTiles, useSummaryTiles } from "@/entities/summary-tiles/index.js";
 import { PeriodControl, compareRange, usePeriod } from "@/features/period/index.js";
 import { campaignTone } from "./campaignTone.js";
+import { campaignCount } from "./campaignCount.js";
 import { TaskDialogs, type OpenedTask } from "@/features/task-management/index.js";
 import { useCan } from "@/features/permissions/index.js";
 import { useAuth, useModuleEnabled } from "@/features/auth/index.js";
@@ -22,8 +23,8 @@ import { useMembers } from "@/entities/membership/index.js";
 import { TaskList } from "@/widgets/task-list/index.js";
 import { PerformanceSummary } from "@/widgets/agency-overview/index.js";
 import {
-  CAMPAIGN_LEAD_STAGES, crmStageColumns, crmStageFigures, PerformanceTable,
-  resultTypeColumns, type PerformanceRow,
+  CAMPAIGN_LEAD_STAGES, campaignCrm, crmColumns, crmFigures, crmStageColumns, crmStageFigures,
+  PerformanceColumns, PerformanceTable, resultTypeColumns, sumCrm, type PerformanceRow,
 } from "@/widgets/performance-table/index.js";
 import { CampaignKpiStrip, type CampaignKpiItem } from "@/widgets/campaign-kpi-strip/index.js";
 import { useSeoSites } from "@/entities/seo/index.js";
@@ -60,7 +61,7 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
   const previousCampaigns = useProjectCampaigns(projectId, previousRange);
   const countsLeads = useModuleEnabled("CRM");
   const stageCounts = useBoardStageCounts(projectId ?? undefined, range, { enabled: countsLeads });
-  const crmFigures = useProjectCrmFigures(range, { enabled: countsLeads });
+  const crmReport = useProjectCrmFigures(range, { enabled: countsLeads });
   const previousCrmFigures = useProjectCrmFigures(previousRange, { enabled: countsLeads });
   const shared = useShareScope();
   const readsKpi = useCan("read", "kpi") || shared !== null;
@@ -155,15 +156,20 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
       ? crmStageFigures(campaignIds.map((id) => countsByCampaign.get(id)), CAMPAIGN_LEAD_STAGES)
       : {};
 
+  const crmOf = (campaignId: string) => campaignCrm(crmReport.data, project.id, campaignId);
+  const crmCellsOf = (campaignIds: readonly string[], spend: number) =>
+    countsLeads ? crmFigures(sumCrm(campaignIds.map(crmOf)), spend) : {};
+
   const toneOf = (campaign: (typeof listed)[number]) => campaignTone(campaign, range);
   const rows: PerformanceRow[] = listed.map((campaign) => ({
     id: campaign.id,
     name: campaign.name,
-    note: `${channelLabel(campaign.channel)} · ${statusLabel(campaign.status)}`,
+    note: statusLabel(campaign.status),
     performance: campaign.performance,
     extra: {
       ...resultTypeFiguresOf(campaign.performance, offeredTypes),
       ...stageFiguresOf([campaign.id]),
+      ...crmCellsOf([campaign.id], campaign.performance.spend),
     },
     mixedResults: hasMixedResults(campaign.performance.resultTypes),
     tone: toneOf(campaign),
@@ -184,6 +190,13 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
     .filter((campaign) => campaign.channel === account.channel && campaign.sourceAccountId === account.accountId)
     .map((campaign) => campaign.performance));
   const onlyAccount = sourceKeys.length === 1 ? sources.get(sourceKeys[0]!)?.account ?? null : null;
+  const tableColumns = {
+    tableKey: chosen ? `campaigns:${chosen}` : "campaigns",
+    inheritFrom: "campaigns",
+    extraColumns: countsLeads
+      ? [...resultTypeColumns(offeredTypes), ...crmColumns(), ...crmStageColumns(CAMPAIGN_LEAD_STAGES)]
+      : resultTypeColumns(offeredTypes),
+  };
 
   const sourceTabs = tabKeys.length > 0 ? (
     <Tabs
@@ -231,7 +244,7 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
             range={range}
             performance={chosenAccount ? campaigns.data && accountTotals(chosenAccount) : summary.data}
             crmEnabled={countsLeads}
-            crm={crmTotalsOf(crmFigures.data, { projectId })}
+            crm={crmTotalsOf(crmReport.data, { projectId })}
             previousCrm={compared ? crmTotalsOf(previousCrmFigures.data, { projectId }) : undefined}
             previous={compared ? (chosenAccount ? previousCampaigns.data && previousAccountTotals(chosenAccount) : previousSummary.data) : undefined}
             currency={project.budgetCurrency}
@@ -269,10 +282,13 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   {sourceTabs}
                   {all.length > 0 && (
-                    <label className="ml-auto flex items-center gap-2 text-sm">
-                      <Switch checked={runningOnly} onCheckedChange={setRunningOnly} />
-                      {t("campaigns.runningOnly")}
-                    </label>
+                    <div className="ml-auto flex items-center gap-4">
+                      <label className="flex items-center gap-2 text-sm">
+                        <Switch checked={runningOnly} onCheckedChange={setRunningOnly} />
+                        {t("campaigns.runningOnly")}
+                      </label>
+                      <PerformanceColumns {...tableColumns} />
+                    </div>
                   )}
                 </div>
               )}
@@ -285,8 +301,7 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
                 onOpen={openCampaign}
               />
               <PerformanceTable
-                tableKey={chosen ? `campaigns:${chosen}` : "campaigns"}
-                inheritFrom="campaigns"
+                {...tableColumns}
                 highlightedId={highlighted ?? undefined}
                 heading={t("campaigns.one")}
                 rows={rows}
@@ -295,11 +310,10 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
                 totalsExtra={{
                   ...resultTypeFiguresOf(totals, offeredTypes),
                   ...stageFiguresOf(listed.map((campaign) => campaign.id)),
+                  ...crmCellsOf(listed.map((campaign) => campaign.id), totals.spend),
                 }}
                 totalsMixedResults={hasMixedResults(totals.resultTypes)}
-                extraColumns={countsLeads
-                  ? [...resultTypeColumns(offeredTypes), ...crmStageColumns(CAMPAIGN_LEAD_STAGES)]
-                  : resultTypeColumns(offeredTypes)}
+                totalsNote={campaignCount(listed.length)}
                 currency={project.budgetCurrency}
                 empty={
                   campaigns.isSuccess

@@ -1,13 +1,13 @@
 import { t } from "@/shared/config/index.js";
 import type { LeadStage, StageCounts } from "@/entities/lead/index.js";
-import type { ExtraColumn } from "./PerformanceTable.js";
+import type { ExtraColumn } from "./figureColumns.js";
 
 export const CAMPAIGN_LEAD_STAGES: readonly LeadStage[] = ["QUALIFIED", "TARGET", "PROPOSAL"];
 
 const stageColumnId = (stage: LeadStage) => `crm-${stage}`;
 
 export function crmStageColumns(stages: readonly LeadStage[]): ExtraColumn[] {
-  return stages.map((stage) => ({ id: stageColumnId(stage), label: t(`crm.column.${stage}`) }));
+  return stages.map((stage) => ({ id: stageColumnId(stage), label: t(`crm.column.${stage}`), group: "quality" }));
 }
 
 export function crmStageFigures(

@@ -1,20 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronRightIcon, TriangleIcon } from "lucide-react";
 import {
-  ChevronRightIcon,
-  EllipsisVerticalIcon,
-  TriangleIcon,
-} from "lucide-react";
-import {
-  Button,
   SortButton,
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuCheckboxItem,
-  DropdownMenuLabel,
-  MenuSearch,
-  MenuSearchEmpty,
-  matchesSearch,
   TableBody,
   TableCell,
   TableFooter,
@@ -25,31 +12,24 @@ import {
 import { cn } from "@/shared/lib/utils.js";
 import {
   ariaSortOf,
-  formatCount,
   sortRows,
   useSortState,
   type Currency,
   type SortValue,
   type TableSort,
 } from "@/shared/lib/index.js";
-import {
-  METRIC_COLUMNS,
-  type Performance,
-  type PerformanceTone,
-} from "@/entities/campaign/index.js";
+import type { Performance, PerformanceTone } from "@/entities/campaign/index.js";
 import { t } from "@/shared/config/index.js";
 import {
   DEFAULT_NAME_WIDTH,
   MIN_COLUMN_WIDTH,
   MIN_NAME_WIDTH,
-  MIN_VISIBLE_COLUMNS,
   columnWidth,
-  isRequiredColumn,
-  orderedColumnIds,
   useColumnWidths,
-  visibleColumnIds,
   type MoveDirection,
 } from "./columnWidths.js";
+import { useTableColumns, type ColumnSection, type TableColumnsOptions } from "./columnLayout.js";
+import type { ExtraFigures, FigureColumn, RowFigures } from "./figureColumns.js";
 
 export interface PerformanceRow {
   id: string;
@@ -61,48 +41,42 @@ export interface PerformanceRow {
   currency?: Currency;
   children?: PerformanceRow[];
   expandable?: boolean;
-  extra?: Record<string, number | string | null>;
+  extra?: ExtraFigures;
   mixedResults?: boolean;
 }
 
-export interface ExtraColumn {
-  id: string;
-  label: string;
-  format?: (value: number, currency: Currency) => string;
-  shown?: boolean;
-}
-
-export interface PerformanceTableProps {
-  tableKey?: string;
-  inheritFrom?: string;
+export interface PerformanceTableProps extends TableColumnsOptions {
   heading: string;
   rows: PerformanceRow[];
   totals?: Performance;
-  totalsExtra?: Record<string, number | string | null>;
+  totalsExtra?: ExtraFigures;
   totalsMixedResults?: boolean;
+  totalsNote?: string;
   currency?: Currency;
   onOpen?: (id: string) => void;
   onExpandedChange?: (ids: ReadonlySet<string>) => void;
   empty?: string;
-  extraColumns?: readonly ExtraColumn[];
   visibleRows?: number;
   highlightedId?: string;
 }
 
-const NO_EXTRA_COLUMNS: readonly ExtraColumn[] = [];
-
 const NAME_COLUMN = "name";
 
-function figureOf(row: PerformanceRow, key: string): SortValue {
-  const own = (row.performance as unknown as Record<string, SortValue>)[key];
-  return own !== undefined ? own : row.extra?.[key];
-}
+type Section = ColumnSection<FigureColumn>;
 
-function sortTree(rows: PerformanceRow[], sort: TableSort | null): PerformanceRow[] {
+const figuresOf = (row: PerformanceRow): RowFigures => ({
+  performance: row.performance,
+  extra: row.extra ?? {},
+  mixedResults: row.mixedResults,
+});
+
+function sortTree(rows: PerformanceRow[], sort: TableSort | null, columns: readonly FigureColumn[]): PerformanceRow[] {
   if (sort === null) return rows;
-  const value = (row: PerformanceRow): SortValue => (sort.key === NAME_COLUMN ? row.name : figureOf(row, sort.key));
+  const column = columns.find((candidate) => candidate.id === sort.key);
+  const value = (row: PerformanceRow): SortValue =>
+    sort.key === NAME_COLUMN ? row.name : column ? column.sortValue(figuresOf(row)) : null;
   return sortRows(rows, value, sort.direction).map((row) =>
-    row.children == null ? row : { ...row, children: sortTree(row.children, sort) },
+    row.children == null ? row : { ...row, children: sortTree(row.children, sort, columns) },
   );
 }
 
@@ -164,40 +138,30 @@ function useScrollCap(total: number, limit: number | undefined) {
 
 const RESERVED_COLUMN_WIDTH = 40;
 
-interface FigureColumn {
-  id: string;
-  label: string;
-  value: (
-    performance: Performance,
-    currency: Currency,
-    extra?: Record<string, number | string | null>,
-    mixedResults?: boolean,
-  ) => ReactNode;
-}
+const DIVIDER = "border-l border-border";
+
+const startsSection = (sections: readonly Section[], column: FigureColumn) =>
+  sections.some((section) => section.columns[0] === column);
 
 function Figures({
-  performance,
-  currency,
+  sections,
   figures,
-  extra,
-  mixedResults,
+  currency,
 }: {
-  performance: Performance;
+  sections: readonly Section[];
+  figures: RowFigures;
   currency: Currency;
-  figures: readonly FigureColumn[];
-  extra?: Record<string, number | string | null>;
-  mixedResults?: boolean;
 }) {
   return (
     <>
-      {figures.map((column) => (
+      {sections.flatMap((section) => section.columns.map((column, index) => (
         <TableCell
           key={column.id}
-          className="overflow-hidden pr-8 text-right tabular-nums whitespace-nowrap"
+          className={cn("overflow-hidden pr-8 text-right tabular-nums whitespace-nowrap", index === 0 && DIVIDER)}
         >
-          {column.value(performance, currency, extra, mixedResults)}
+          {column.cell(figures, currency)}
         </TableCell>
-      ))}
+      )))}
     </>
   );
 }
@@ -222,7 +186,7 @@ function ColumnResizer({
       aria-orientation="vertical"
       aria-valuemin={min}
       aria-valuenow={width}
-      className="absolute inset-y-0 right-0 w-2 cursor-col-resize touch-none select-none border-r-2 border-border hover:border-primary focus-visible:border-primary focus-visible:outline-none"
+      className="absolute inset-y-0 right-0 w-2 cursor-col-resize touch-none select-none border-r-2 border-transparent hover:border-primary focus-visible:border-primary focus-visible:outline-none"
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         event.preventDefault();
@@ -288,6 +252,13 @@ function MoveButton({
   );
 }
 
+const STRIPE: Record<PerformanceTone, string> = {
+  idle: "bg-muted-foreground/40",
+  danger: "bg-red-500",
+  stable: "bg-amber-400",
+  profitable: "bg-emerald-500",
+};
+
 function Name({
   row,
   depth,
@@ -301,16 +272,11 @@ function Name({
   expanded?: boolean;
   onActivate?: () => void;
 }) {
-  const toneClass = {
-    idle: "border-muted-foreground/40",
-    danger: "border-red-500",
-    stable: "border-amber-400",
-    profitable: "border-emerald-500",
-  }[row.tone ?? "stable"];
-  const marked =
-    row.tone != null ? `border-l-4 ${toneClass} pl-2 py-1` : undefined;
   const body = (
     <>
+      {row.tone != null && (
+        <span aria-hidden className={cn("w-[3px] shrink-0 self-stretch rounded-full", STRIPE[row.tone])} />
+      )}
       {expandable && (
         <ChevronRightIcon
           aria-hidden
@@ -352,7 +318,7 @@ function Name({
       }}
     >
       {onActivate == null ? (
-        <span className={cn("flex items-center gap-2", marked)} data-tone={row.tone}>{body}</span>
+        <span className="flex items-center gap-2 py-1" data-tone={row.tone}>{body}</span>
       ) : (
         <button
           type="button"
@@ -362,10 +328,7 @@ function Name({
           }}
           aria-expanded={expandable ? expanded === true : undefined}
           data-tone={row.tone}
-          className={cn(
-            "flex w-full items-center gap-2 rounded text-left hover:text-primary focus-visible:outline-2 focus-visible:outline-ring",
-            marked,
-          )}
+          className="flex w-full items-center gap-2 rounded py-1 text-left hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
         >
           {body}
         </button>
@@ -375,89 +338,44 @@ function Name({
 }
 
 export function PerformanceTable({
-  tableKey = "performance",
+  tableKey,
   inheritFrom,
+  extraColumns,
   heading,
   rows,
   totals,
   totalsExtra,
   totalsMixedResults,
+  totalsNote,
   currency = "RUB",
   onOpen,
   onExpandedChange,
   empty,
-  extraColumns = NO_EXTRA_COLUMNS,
   visibleRows,
   highlightedId,
 }: PerformanceTableProps) {
+  const layout = useTableColumns({ tableKey, inheritFrom, extraColumns });
+  const { sections, columns } = layout;
+  const key = layout.tableKey;
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  const [columnQuery, setColumnQuery] = useState("");
-  const inherit = useColumnWidths((state) => state.inherit);
-  useLayoutEffect(() => {
-    if (inheritFrom != null && inheritFrom !== tableKey) inherit(tableKey, inheritFrom);
-  }, [inherit, tableKey, inheritFrom]);
   const sorting = useSortState();
-  const shown = shownRows(sortTree(rows, sorting.sort), expanded);
+  const shown = shownRows(sortTree(rows, sorting.sort, columns), expanded);
   const scrollCap = useScrollCap(shown.length, visibleRows);
   const highlightedIndex = highlightedId == null ? -1 : shown.findIndex(({ row }) => row.id === highlightedId);
   const { reveal } = scrollCap;
   useEffect(() => {
     if (highlightedIndex >= 0) reveal(highlightedIndex);
   }, [highlightedIndex, reveal]);
-  const savedWidth = useColumnWidths((state) => state.nameWidths?.[tableKey]);
+  const savedWidth = useColumnWidths((state) => state.nameWidths?.[key]);
   const nameWidth =
     typeof savedWidth === "number" && Number.isFinite(savedWidth)
       ? Math.max(MIN_NAME_WIDTH, savedWidth)
       : DEFAULT_NAME_WIDTH;
   const saveNameWidth = useColumnWidths((state) => state.setNameWidth);
-  const setNameWidth = (width: number) => saveNameWidth(tableKey, width);
-  const savedWidths = useColumnWidths(
-    (state) => state.columnWidths?.[tableKey],
-  );
+  const savedWidths = useColumnWidths((state) => state.columnWidths?.[key]);
   const setColumnWidth = useColumnWidths((state) => state.setColumnWidth);
-  const savedOrder = useColumnWidths((state) => state.columnOrder?.[tableKey]);
-  const moveColumn = useColumnWidths((state) => state.moveColumn);
-  const savedColumns = useColumnWidths(
-    (state) => state.visibleColumns?.[tableKey],
-  );
-  const offeredColumns = useColumnWidths((state) => state.offeredColumns?.[tableKey]);
-  const toggleColumn = useColumnWidths((state) => state.toggleColumn);
-  const extraIds = extraColumns.map((column) => column.id);
-  const shownExtraIds = extraColumns.filter((column) => column.shown).map((column) => column.id);
-  const visibleIds = visibleColumnIds(savedColumns, extraIds, shownExtraIds, offeredColumns);
-  const allFigures: FigureColumn[] = [
-    ...METRIC_COLUMNS.map((column) => ({
-      id: column.id,
-      label: column.label,
-      value: (performance: Performance, figureCurrency: Currency, _?: unknown, mixedResults?: boolean) => {
-        if (mixedResults && column.id === "costPerResult") return "—";
-        return column.format(performance, figureCurrency);
-      },
-    })),
-    ...extraColumns.map((column) => ({
-      id: column.id,
-      label: column.label,
-      value: (_: Performance, figureCurrency: Currency, extra?: Record<string, number | string | null>) => {
-        if (extra == null) return null;
-        const value = extra[column.id] ?? null;
-        if (typeof value === "string") return value;
-        if (column.format == null) return formatCount(value ?? 0);
-        return value === null ? "—" : column.format(value, figureCurrency);
-      },
-    })),
-  ];
-  const figureIds = allFigures.map((column) => column.id);
-  const figures = orderedColumnIds(savedOrder, figureIds)
-    .filter((id) => visibleIds.includes(id))
-    .map((id) => allFigures.find((column) => column.id === id)!);
-  const shownFigureIds = figures.map((column) => column.id);
   const widthOf = (id: string) => columnWidth(savedWidths?.[id]);
-  const resize = (id: string, width: number) => setColumnWidth(tableKey, id, width);
-  const move = (id: string, direction: MoveDirection) =>
-    moveColumn(tableKey, id, direction, shownFigureIds, figureIds);
-  const choices = [...METRIC_COLUMNS, ...extraColumns]
-    .filter((column) => !isRequiredColumn(column.id));
-  const foundChoices = choices.filter((column) => matchesSearch(column.label, columnQuery));
+  const figures = layout.shown;
 
   const toggle = (id: string) => {
     const next = new Set(expanded);
@@ -474,7 +392,41 @@ export function PerformanceTable({
     );
   }
 
-  const renderRow = ({ key, row, depth }: ShownRow): ReactNode => {
+  const columnHead = (column: FigureColumn, section: Section, index: number, spanned: boolean) => (
+    <TableHead
+      key={column.id}
+      scope="col"
+      rowSpan={spanned ? 2 : undefined}
+      aria-label={column.label}
+      aria-sort={ariaSortOf(sorting.directionOf(column.id))}
+      className={cn(
+        "group/column relative pl-2 pr-5 py-2 text-right text-xs font-normal text-muted-foreground whitespace-nowrap",
+        spanned && "align-bottom",
+        startsSection(sections, column) && DIVIDER,
+      )}
+    >
+      <SortButton
+        label={column.label}
+        direction={sorting.directionOf(column.id)}
+        align="end"
+        onSort={() => sorting.toggle(column.id)}
+      />
+      {section.group !== null && index > 0 && (
+        <MoveButton label={column.label} direction="left" onMove={() => layout.move(column, "left")} />
+      )}
+      {section.group !== null && index < section.columns.length - 1 && (
+        <MoveButton label={column.label} direction="right" onMove={() => layout.move(column, "right")} />
+      )}
+      <ColumnResizer
+        label={`${t("table.resizeColumn")} «${column.label}»`}
+        width={widthOf(column.id)}
+        min={MIN_COLUMN_WIDTH}
+        onResize={(width) => setColumnWidth(key, column.id, width)}
+      />
+    </TableHead>
+  );
+
+  const renderRow = ({ key: rowKey, row, depth }: ShownRow): ReactNode => {
     const expandable = row.expandable ?? row.children != null;
     const activate = expandable
       ? () => toggle(row.id)
@@ -486,7 +438,7 @@ export function PerformanceTable({
 
     return (
       <TableRow
-        key={key}
+        key={rowKey}
         data-highlighted={highlighted ? "true" : undefined}
         onClick={activate}
         className={cn(
@@ -501,17 +453,14 @@ export function PerformanceTable({
           expanded={expandable ? expanded.has(row.id) : undefined}
           onActivate={activate}
         />
-        <Figures
-          figures={figures}
-          extra={row.extra ?? {}}
-          mixedResults={row.mixedResults}
-          performance={row.performance}
-          currency={row.currency ?? currency}
-        />
-        <TableCell aria-hidden />
+        <Figures sections={sections} figures={figuresOf(row)} currency={row.currency ?? currency} />
+        <TableCell aria-hidden className="text-muted-foreground">
+          {!expandable && onOpen != null ? <ChevronRightIcon className="size-3.5" /> : null}
+        </TableCell>
       </TableRow>
     );
   };
+
   return (
     <div
       ref={scrollCap.scroller}
@@ -536,13 +485,14 @@ export function PerformanceTable({
           ))}
           <col />
         </colgroup>
-        <TableHeader className="sticky top-0 z-20 [&_th]:table-sticky">
-          <TableRow className="bg-muted/50 hover:bg-muted/50">
+        <TableHeader className="sticky top-0 z-20 [&_th]:table-sticky [&_tr]:border-border">
+          <TableRow className="border-b-0 hover:bg-transparent">
             <TableHead
               scope="col"
+              rowSpan={2}
               aria-label={heading}
               aria-sort={ariaSortOf(sorting.directionOf(NAME_COLUMN))}
-              className="sticky left-0 z-10 pr-2"
+              className="sticky left-0 z-10 py-2 pr-2 align-bottom text-xs font-normal text-muted-foreground"
             >
               <SortButton
                 label={heading}
@@ -553,85 +503,31 @@ export function PerformanceTable({
                 label={t("table.resizeName")}
                 width={nameWidth}
                 min={MIN_NAME_WIDTH}
-                onResize={setNameWidth}
+                onResize={(width) => saveNameWidth(key, width)}
               />
             </TableHead>
-            {figures.map((column, index) => (
-              <TableHead
-                key={column.id}
-                scope="col"
-                aria-label={column.label}
-                aria-sort={ariaSortOf(sorting.directionOf(column.id))}
-                className="group/column relative pl-2 pr-5 text-right whitespace-nowrap"
-              >
-                <SortButton
-                  label={column.label}
-                  direction={sorting.directionOf(column.id)}
-                  align="end"
-                  onSort={() => sorting.toggle(column.id)}
-                />
-                {index > 0 && (
-                  <MoveButton
-                    label={column.label}
-                    direction="left"
-                    onMove={() => move(column.id, "left")}
-                  />
-                )}
-                {index < figures.length - 1 && (
-                  <MoveButton
-                    label={column.label}
-                    direction="right"
-                    onMove={() => move(column.id, "right")}
-                  />
-                )}
-                <ColumnResizer
-                  label={`${t("table.resizeColumn")} «${column.label}»`}
-                  width={widthOf(column.id)}
-                  min={MIN_COLUMN_WIDTH}
-                  onResize={(width) => resize(column.id, width)}
-                />
-              </TableHead>
-            ))}
-            <TableHead className="sticky right-0 z-20 text-right">
-              <DropdownMenu onOpenChange={(open) => { if (!open) setColumnQuery(""); }}>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={t("table.columns")}
-                  >
-                    <EllipsisVerticalIcon aria-hidden />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="end"
-                  className="max-h-77 overflow-y-auto"
-                >
-                  <MenuSearch value={columnQuery} onChange={setColumnQuery} />
-                  <DropdownMenuLabel>{t("table.columns")}</DropdownMenuLabel>
-                  <p className="px-2 pb-2 text-xs text-muted-foreground">
-                    {t("table.minimumColumns")}
-                  </p>
-                  {foundChoices.map((column) => (
-                    <DropdownMenuCheckboxItem
-                      key={column.id}
-                      checked={visibleIds.includes(column.id)}
-                      disabled={
-                        visibleIds.length <= MIN_VISIBLE_COLUMNS &&
-                        visibleIds.includes(column.id)
-                      }
-                      onSelect={(event) => event.preventDefault()}
-                      onCheckedChange={() =>
-                        toggleColumn(tableKey, column.id, extraIds, shownExtraIds)
-                      }
+            {sections.flatMap((section) =>
+              section.group === null
+                ? section.columns.map((column, index) => columnHead(column, section, index, true))
+                : [
+                    <TableHead
+                      key={`group-${section.group}`}
+                      scope="colgroup"
+                      colSpan={section.columns.length}
+                      className={cn("py-1 text-center align-middle text-xs font-semibold", DIVIDER)}
                     >
-                      {column.label}
-                    </DropdownMenuCheckboxItem>
-                  ))}
-                  {foundChoices.length === 0 ? <MenuSearchEmpty /> : null}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </TableHead>
+                      <span className="block truncate">{t(`table.group.${section.group}`)}</span>
+                    </TableHead>,
+                  ],
+            )}
+            <TableHead rowSpan={2} aria-hidden />
+          </TableRow>
+          <TableRow className="hover:bg-transparent">
+            {sections.flatMap((section) =>
+              section.group === null
+                ? []
+                : section.columns.map((column, index) => columnHead(column, section, index, false)),
+            )}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -642,15 +538,16 @@ export function PerformanceTable({
             <TableRow className="bg-muted/50 hover:bg-muted/50">
               <TableHead
                 scope="row"
-                className="sticky left-0 z-10 truncate font-medium shadow-[inset_0_1px_0_var(--border)]"
+                className="sticky left-0 z-10 truncate py-2 font-semibold shadow-[inset_0_1px_0_var(--border)]"
               >
                 {t("metric.total")}
+                {totalsNote != null && (
+                  <span className="text-xs font-normal text-muted-foreground">{` · ${totalsNote}`}</span>
+                )}
               </TableHead>
               <Figures
-                figures={figures}
-                extra={totalsExtra}
-                mixedResults={totalsMixedResults}
-                performance={totals}
+                sections={sections}
+                figures={{ performance: totals, extra: totalsExtra, mixedResults: totalsMixedResults }}
                 currency={currency}
               />
               <TableCell aria-hidden />

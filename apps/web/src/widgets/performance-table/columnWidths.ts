@@ -1,12 +1,16 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { METRIC_COLUMNS } from "@/entities/campaign/index.js";
+import { BUILT_IN_COLUMN_IDS } from "./figureColumns.js";
 
 export const MIN_NAME_WIDTH = 80;
 export const DEFAULT_NAME_WIDTH = 280;
 export const MIN_COLUMN_WIDTH = 72;
 export const DEFAULT_COLUMN_WIDTH = 128;
-export const ALL_COLUMN_IDS = ["name", ...METRIC_COLUMNS.map((column) => column.id)];
+export const ALL_COLUMN_IDS = ["name", ...BUILT_IN_COLUMN_IDS];
+const COLUMNS_BEFORE_OFFERED = [
+  "name", "spend", "impressions", "reach", "clicks", "conversions", "results",
+  "ctr", "cpc", "cpm", "cpa", "costPerResult", "roas", "frequency",
+];
 export const MIN_VISIBLE_COLUMNS = 2;
 
 export function isRequiredColumn(columnId: string): boolean {
@@ -20,8 +24,9 @@ export function visibleColumnIds(
   offered?: unknown,
 ): string[] {
   if (!Array.isArray(saved)) return [...ALL_COLUMN_IDS, ...shownExtraIds.filter((id) => extraIds.includes(id))];
-  const seen: readonly unknown[] = Array.isArray(offered) ? offered : [...ALL_COLUMN_IDS, ...saved];
-  const fresh = (id: string) => shownExtraIds.includes(id) && !seen.includes(id);
+  const seen: readonly unknown[] = Array.isArray(offered) ? offered : [...COLUMNS_BEFORE_OFFERED, ...saved];
+  const shownByDefault = [...ALL_COLUMN_IDS, ...shownExtraIds];
+  const fresh = (id: string) => shownByDefault.includes(id) && !seen.includes(id);
   const valid = [...ALL_COLUMN_IDS, ...extraIds]
     .filter((id) => saved.includes(id) || isRequiredColumn(id) || fresh(id));
   return valid.length >= MIN_VISIBLE_COLUMNS ? valid : ALL_COLUMN_IDS;
@@ -70,6 +75,7 @@ interface ColumnWidthsState {
     direction: MoveDirection,
     visibleIds: readonly string[],
     allIds: readonly string[],
+    groupIds: readonly string[],
   ) => void;
 }
 
@@ -125,10 +131,10 @@ export const useColumnWidths = create<ColumnWidthsState>()(
           ])) as Partial<ColumnWidthsState>;
         });
       },
-      moveColumn: (tableKey, columnId, direction, visibleIds, allIds) => {
+      moveColumn: (tableKey, columnId, direction, visibleIds, allIds, groupIds) => {
         set((state) => {
           const order = orderedColumnIds(state.columnOrder?.[tableKey], allIds);
-          const shown = order.filter((id) => visibleIds.includes(id));
+          const shown = order.filter((id) => visibleIds.includes(id) && groupIds.includes(id));
           const at = shown.indexOf(columnId);
           const neighbour = shown[direction === "left" ? at - 1 : at + 1];
           if (at < 0 || neighbour == null) return state;

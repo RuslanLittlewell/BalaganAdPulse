@@ -50,7 +50,6 @@ export const METRIC_COLUMNS: MetricColumn[] = [
   { id: "cpm", label: t("metric.cpm"), format: (p, currency) => formatRatio(p.cpm, currency) },
   { id: "cpa", label: t("metric.cpa"), format: (p, currency) => formatRatio(p.cpa, currency) },
   { id: "costPerResult", label: t("metric.costPerResult"), format: (p, currency) => formatRatio(p.costPerResult, currency) },
-  { id: "roas", label: t("metric.roas"), format: (p) => formatMultiple(p.roas) },
   { id: "frequency", label: t("metric.frequency"), format: (p) => formatMultiple(p.frequency) },
 ];
 

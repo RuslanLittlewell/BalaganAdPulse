@@ -78,3 +78,32 @@ describe("the columns a member sees", () => {
       .not.toContain("results.MESSAGES");
   });
 });
+
+describe("columns added with the groups", () => {
+  beforeEach(() => useColumnWidths.setState({ columnOrder: {}, visibleColumns: {}, offeredColumns: {} }));
+
+  it("show the click to lead rate once to a member who chose columns before", () => {
+    const offeredBefore = ["name", "spend", "impressions", "reach", "clicks", "conversions", "results",
+      "ctr", "cpc", "cpm", "cpa", "costPerResult", "roas", "frequency"];
+
+    expect(visibleColumnIds(["name", "spend"], [], [], offeredBefore)).toEqual(["name", "spend", "cr"]);
+    expect(visibleColumnIds(["name", "spend"], [], [])).toEqual(["name", "spend", "cr"]);
+  });
+
+  it("keep ROAS hidden for a member who hid it, now that it counts CRM sales", () => {
+    const crm = ["qLeads", "roas"];
+
+    expect(visibleColumnIds(["name", "spend", "cr"], crm, crm)).toEqual(["name", "spend", "cr", "qLeads"]);
+  });
+
+  it("move a column only inside its group", () => {
+    const all = [...ALL_COLUMN_IDS.slice(1)];
+    const reach = ["impressions", "reach", "frequency", "cpm"];
+    useColumnWidths.getState().moveColumn("campaigns", "cpm", "right", ALL_COLUMN_IDS, all, reach);
+    expect(useColumnWidths.getState().columnOrder.campaigns).toBeUndefined();
+
+    useColumnWidths.getState().moveColumn("campaigns", "cpm", "left", ALL_COLUMN_IDS, all, reach);
+    const order = useColumnWidths.getState().columnOrder.campaigns!;
+    expect(order.indexOf("cpm")).toBeLessThan(order.indexOf("frequency"));
+  });
+});

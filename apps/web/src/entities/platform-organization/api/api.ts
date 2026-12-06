@@ -2,6 +2,13 @@ import type { ModuleKey, Tariff } from "@adpulse/access-policy";
 import { http } from "@/shared/lib/index.js";
 
 export type PlatformOrganizationStatus = "ACTIVE" | "SUSPENDED";
+export type PlatformOnboardingStepKey = "client" | "project" | "adAccount" | "team" | "kpi" | "telegram";
+
+export interface PlatformOnboardingStep {
+  key: PlatformOnboardingStepKey;
+  done: boolean;
+}
+
 export type FirstAdminState = "PENDING" | "ACCEPTED";
 
 export interface PlatformOrganization {
@@ -14,6 +21,8 @@ export interface PlatformOrganization {
   modules: ModuleKey[];
   activeMembers: number;
   createdAt: string;
+  onboarding: { steps: PlatformOnboardingStep[] };
+  lastActiveAt: string | null;
   firstAdmin: {
     email: string | null;
     state: FirstAdminState;

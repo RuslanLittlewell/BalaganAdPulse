@@ -1,4 +1,5 @@
 import type { Tariff } from "@adpulse/access-policy";
+import type { StepFacts } from "#modules/onboarding/index.js";
 
 export const ORGANIZATION_STATUSES = ["ACTIVE", "SUSPENDED"] as const;
 export type OrganizationStatus = (typeof ORGANIZATION_STATUSES)[number];
@@ -23,6 +24,8 @@ export interface OrganizationRecord {
   readonly activeMembers: number;
   readonly createdAt: Date;
   readonly firstAdminInvitation: FirstAdminInvitation | null;
+  readonly onboardingFacts: StepFacts;
+  readonly lastActiveAt: Date | null;
 }
 
 export function firstAdminState(invitation: FirstAdminInvitation, now: Date): FirstAdminState | null {

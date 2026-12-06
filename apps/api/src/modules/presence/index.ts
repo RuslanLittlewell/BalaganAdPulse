@@ -19,6 +19,7 @@ export type {
 } from "./application/presence-registry.js";
 export { createPresenceService } from "./application/presence-service.js";
 export type {
+  PresenceActivityStore,
   PresenceAnnouncements,
   PresenceProfile,
   PresenceProfiles,

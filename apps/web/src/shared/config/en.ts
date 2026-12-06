@@ -441,6 +441,8 @@ export const en = {
   "platform.column.members": "Members",
   "platform.column.status": "Status",
   "platform.column.firstAdmin": "First administrator",
+  "platform.column.onboarding": "Onboarding",
+  "platform.column.lastActive": "Last activity",
   "platform.column.createdAt": "Created",
   "platform.column.actions": "Actions",
   "platform.status.ACTIVE": "Active",

@@ -55,3 +55,7 @@ export function stepsFor(context: StepContext): OnboardingStepKey[] {
 export function onboardingSteps(context: StepContext, facts: StepFacts): OnboardingStep[] {
   return stepsFor(context).map((key) => ({ key, done: isDone(key, facts) }));
 }
+
+export function organizationSteps(context: Omit<StepContext, "role">, facts: StepFacts): OnboardingStep[] {
+  return onboardingSteps({ ...context, role: "ADMIN" }, facts);
+}

@@ -1,5 +1,6 @@
 import { TARIFFS } from "@adpulse/access-policy";
 import {
+  onboardingProgress,
   usePlatformOrganizations,
   type PlatformOrganization,
 } from "@/entities/platform-organization/index.js";
@@ -13,6 +14,7 @@ import {
   ariaSortOf,
   cn,
   formatCalendarDate,
+  formatDateTime,
   useTableSort,
   type SortValue,
 } from "@/shared/lib/index.js";
@@ -24,6 +26,8 @@ type SortableColumn =
   | "tariff"
   | "members"
   | "firstAdmin"
+  | "onboarding"
+  | "lastActive"
   | "createdAt";
 
 const SORT_VALUES: Record<
@@ -35,6 +39,9 @@ const SORT_VALUES: Record<
   tariff: (organization) => TARIFFS.indexOf(organization.tariff),
   members: (organization) => organization.activeMembers,
   firstAdmin: (organization) => organization.firstAdmin?.email,
+  onboarding: (organization) => onboardingProgress(organization.onboarding.steps).done,
+  lastActive: (organization) =>
+    organization.lastActiveAt ? Date.parse(organization.lastActiveAt) : null,
   createdAt: (organization) => Date.parse(organization.createdAt),
 };
 
@@ -92,6 +99,16 @@ export function OrganizationTable() {
             label={t("platform.column.firstAdmin")}
             sorting={sorting}
             className="pl-3"
+          />
+          <SortableHeader
+            column="onboarding"
+            label={t("platform.column.onboarding")}
+            sorting={sorting}
+          />
+          <SortableHeader
+            column="lastActive"
+            label={t("platform.column.lastActive")}
+            sorting={sorting}
           />
           <SortableHeader
             column="createdAt"
@@ -195,6 +212,12 @@ function OrganizationRow({
       <td className="py-2 pl-3">
         <FirstAdmin organization={organization} />
       </td>
+      <td className="py-2">
+        <OnboardingTracker organization={organization} />
+      </td>
+      <td className="py-2 whitespace-nowrap text-muted-foreground">
+        {organization.lastActiveAt ? formatDateTime(organization.lastActiveAt) : "—"}
+      </td>
       <td className="py-2 text-muted-foreground">
         {formatCalendarDate(organization.createdAt)}
       </td>
@@ -202,6 +225,36 @@ function OrganizationRow({
         <OrganizationActions organization={organization} />
       </td>
     </tr>
+  );
+}
+
+function OnboardingTracker({ organization }: { organization: PlatformOrganization }) {
+  const { steps } = organization.onboarding;
+  const progress = onboardingProgress(steps);
+  return (
+    <span
+      className="flex flex-col gap-1"
+      title={steps
+        .map((step) => `${step.done ? "✓" : "○"} ${t(`onboarding.step.${step.key}`)}`)
+        .join("\n")}
+    >
+      <span
+        className={cn("tabular-nums", progress.complete && "text-primary")}
+      >
+        {progress.done} {t("onboarding.of")} {progress.total}
+      </span>
+      <span className="flex gap-0.5" aria-hidden="true">
+        {steps.map((step) => (
+          <span
+            key={step.key}
+            className={cn(
+              "h-1 w-3 rounded-full",
+              step.done ? "bg-primary" : "bg-muted",
+            )}
+          />
+        ))}
+      </span>
+    </span>
   );
 }
 

@@ -112,6 +112,7 @@ export interface ApiContainer {
   readonly requireModule: (module: OptionalModule) => RequestHandler;
   readonly greetPresence: (connection: Connection) => void;
   readonly sweepPresence: () => void;
+  readonly flushPresence: () => Promise<void>;
   readonly authenticate: (accessToken: string) => Promise<SessionPrincipal>;
 }
 
@@ -152,7 +153,7 @@ export function createContainer(): ApiContainer {
   const seo = wireSeo(kernel, { projectRepository: catalog.projectRepository });
   const sharing = wireShareLinks(kernel, catalog, people.members);
   const notebook = wireProjectDocuments(kernel, { projectRepository: catalog.projectRepository }, notices);
-  const platform = wirePlatform(kernel);
+  const platform = wirePlatform(kernel, { presence: people.presence });
   const trials = wireTrialSignups(kernel, {
     openAccount: identity.openAccount,
     openTrialOrganization: platform.openTrialOrganization,
@@ -185,6 +186,7 @@ export function createContainer(): ApiContainer {
     requireModule: people.requireModule,
     greetPresence: people.greetPresence,
     sweepPresence: people.sweepPresence,
+    flushPresence: people.flushPresence,
 
     platformRouter: platform.platformRouter,
 

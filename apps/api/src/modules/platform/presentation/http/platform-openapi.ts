@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { MODULES, TARIFFS } from "@adpulse/access-policy";
 import { arrayOf, ref, type ComponentDocs, type RouteDoc } from "#shared/presentation/openapi.js";
+import { ONBOARDING_STEPS } from "#modules/onboarding/index.js";
 import { ORGANIZATION_STATUSES } from "#modules/platform/domain/organization.js";
 import { createOrganizationSchema, updateOrganizationSchema } from "./platform-schemas.js";
 
@@ -14,6 +15,10 @@ const platformOrganization = z.object({
   modules: z.array(z.enum(MODULES)),
   activeMembers: z.number().int(),
   createdAt: z.iso.datetime(),
+  onboarding: z.object({
+    steps: z.array(z.object({ key: z.enum(ONBOARDING_STEPS), done: z.boolean() })),
+  }),
+  lastActiveAt: z.iso.datetime().nullable(),
   firstAdmin: z.object({
     email: z.email().nullable(),
     state: z.enum(["PENDING", "ACCEPTED"]),

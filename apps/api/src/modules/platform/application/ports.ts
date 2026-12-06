@@ -18,8 +18,8 @@ export interface OrganizationChange {
 }
 
 export interface OrganizationRegistry {
-  list(): Promise<OrganizationRecord[]>;
-  findById(id: string): Promise<OrganizationRecord | null>;
+  list(now: Date): Promise<OrganizationRecord[]>;
+  findById(id: string, now: Date): Promise<OrganizationRecord | null>;
   slugsStartingWith(base: string): Promise<string[]>;
   create(context: TransactionContext, input: NewOrganization): Promise<void>;
   update(context: TransactionContext, id: string, change: OrganizationChange): Promise<void>;
@@ -38,7 +38,13 @@ export interface FirstAdminInvitations {
   issue(context: TransactionContext, value: { orgId: string; email: string }): Promise<{ code: string }>;
 }
 
+export interface PlatformActivity {
+  latestByOrganization(): ReadonlyMap<string, Date>;
+}
+
 export interface PlatformDependencies {
+  readonly activity: PlatformActivity;
+  readonly telegramOffered: boolean;
   readonly organizations: OrganizationRegistry;
   readonly administrators: PlatformAdministrators;
   readonly accounts: RegisteredAccounts;

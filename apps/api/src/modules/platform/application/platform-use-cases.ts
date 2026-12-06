@@ -1,10 +1,12 @@
 import {
   DEFAULT_TARIFF,
+  TARIFF_PLANS,
   enabledModules,
   tariffModules,
   trialEndsAtFrom,
   type Tariff,
 } from "@adpulse/access-policy";
+import { organizationSteps } from "#modules/onboarding/index.js";
 import { AppError } from "#shared/domain/index.js";
 import type { TransactionContext } from "#shared/application/index.js";
 import type { SessionPrincipal } from "#modules/identity/index.js";
@@ -31,6 +33,9 @@ export function createPlatformUseCases(dependencies: PlatformDependencies) {
   const view = (record: OrganizationRecord) => {
     const invitation = record.firstAdminInvitation;
     const state = invitation && firstAdminState(invitation, dependencies.clock.now());
+    const live = dependencies.activity.latestByOrganization().get(record.id) ?? null;
+    const stored = record.lastActiveAt;
+    const lastActiveAt = live && (!stored || live > stored) ? live : stored;
     return {
       id: record.id,
       name: record.name,
@@ -41,6 +46,13 @@ export function createPlatformUseCases(dependencies: PlatformDependencies) {
       modules: enabledModules(tariffModules(record.tariff)),
       activeMembers: record.activeMembers,
       createdAt: record.createdAt,
+      onboarding: {
+        steps: organizationSteps(
+          { userLimit: TARIFF_PLANS[record.tariff].limits.users, telegramOffered: dependencies.telegramOffered },
+          record.onboardingFacts,
+        ),
+      },
+      lastActiveAt,
       firstAdmin: invitation && state
         ? {
             email: invitation.email,
@@ -52,7 +64,7 @@ export function createPlatformUseCases(dependencies: PlatformDependencies) {
   };
 
   const existing = async (id: string) => {
-    const record = await dependencies.organizations.findById(id);
+    const record = await dependencies.organizations.findById(id, dependencies.clock.now());
     if (!record) throw new AppError("not-found", "Organization not found");
     return record;
   };
@@ -76,7 +88,7 @@ export function createPlatformUseCases(dependencies: PlatformDependencies) {
     openTrialOrganization: (context: TransactionContext, name: string): Promise<string> =>
       open(context, name, "TRIAL"),
 
-    list: async () => (await dependencies.organizations.list()).map(view),
+    list: async () => (await dependencies.organizations.list(dependencies.clock.now())).map(view),
 
     create: async (input: CreateOrganizationInput) => {
       if (await dependencies.accounts.isRegistered(input.adminEmail)) {

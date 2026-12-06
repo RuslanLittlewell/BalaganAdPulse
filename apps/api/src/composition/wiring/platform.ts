@@ -4,9 +4,11 @@ import { PrismaInviteRepository } from "#modules/invites/infrastructure/prisma-i
 import { createPlatformRouter, createPlatformUseCases } from "#modules/platform/index.js";
 import { PrismaOrganizationRegistry } from "#modules/platform/infrastructure/prisma-organization-registry.js";
 import { PrismaPlatformAccounts } from "#modules/platform/infrastructure/prisma-platform-accounts.js";
+import { config } from "#shared/infrastructure/config.js";
+import type { PresenceRegistry } from "#modules/presence/index.js";
 import type { Kernel } from "./kernel.js";
 
-export function wirePlatform({ unitOfWork, clock, ids }: Kernel) {
+export function wirePlatform({ unitOfWork, clock, ids }: Kernel, { presence }: { presence: PresenceRegistry }) {
   const accounts = new PrismaPlatformAccounts(prisma);
   const invites = new PrismaInviteRepository(prisma, unitOfWork);
   const codes = new CryptoInvitationCodeGenerator();
@@ -31,6 +33,17 @@ export function wirePlatform({ unitOfWork, clock, ids }: Kernel) {
         return { code: invite.code };
       },
     },
+    activity: {
+      latestByOrganization: () => {
+        const latest = new Map<string, Date>();
+        for (const { person, lastSeenAt } of presence.snapshot()) {
+          const known = latest.get(person.orgId);
+          if (!known || lastSeenAt > known) latest.set(person.orgId, lastSeenAt);
+        }
+        return latest;
+      },
+    },
+    telegramOffered: config.telegramBot !== null,
     ids,
     clock,
     unitOfWork,

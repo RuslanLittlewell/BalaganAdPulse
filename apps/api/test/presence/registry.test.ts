@@ -82,7 +82,7 @@ describe("the presence registry", () => {
     const { presence } = registry();
     presence.join(person("u1"));
 
-    expect(presence.leave("u1")?.userId).toBe("u1");
+    expect(presence.leave("u1")?.person.userId).toBe("u1");
 
     expect(presence.list()).toEqual([]);
     expect(presence.leave("u1")).toBeNull();

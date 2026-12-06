@@ -44,6 +44,7 @@ const shutdown = createShutdown({
     await realtime.close();
   },
   disconnect: async () => {
+    await container.flushPresence();
     await Promise.all([
       container.importWorker.stop(),
       container.leadPollWorker.stop(),

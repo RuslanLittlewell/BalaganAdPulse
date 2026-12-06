@@ -18,6 +18,7 @@ import {
   createPresenceTouch,
   type PresencePerson,
 } from "#modules/presence/index.js";
+import { PrismaPresenceActivity } from "#modules/presence/infrastructure/prisma-presence-activity.js";
 import { createPresenceDelivery, type Connection } from "#modules/realtime/index.js";
 import type { ClientsAndProjects } from "./clients-projects.js";
 import { runDetached, type Kernel } from "./kernel.js";
@@ -77,6 +78,7 @@ export function wireMembersAndPresence(
   });
   const presenceService = createPresenceService({
     registry: presence,
+    activity: new PrismaPresenceActivity(prisma),
     profiles: {
       describe: async (actor) => {
         const [member, clientIds] = await Promise.all([
@@ -110,6 +112,7 @@ export function wireMembersAndPresence(
     greetPresence: (connection: Connection) =>
       runDetached("Failed to hand over the presence roster:", presenceDelivery.greet(connection)),
     sweepPresence: () => { presenceService.sweep(); },
+    flushPresence: () => presenceService.flush(),
   };
 }
 

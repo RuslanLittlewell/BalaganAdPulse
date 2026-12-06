@@ -16,8 +16,13 @@ export interface PresenceAnnouncements {
   left(person: PresencePerson, at: Date): void;
 }
 
+export interface PresenceActivityStore {
+  record(userId: string, at: Date): Promise<void>;
+}
+
 export interface PresenceServiceDependencies {
   readonly registry: PresenceRegistry;
+  readonly activity: PresenceActivityStore;
   readonly profiles: PresenceProfiles;
   readonly announce: PresenceAnnouncements;
   readonly clock: Clock;
@@ -27,13 +32,20 @@ export interface PresenceService {
   touch(actor: ActorContext, name: string): void;
   leave(userId: string): void;
   sweep(): void;
+  flush(): Promise<void>;
 }
 
 export function createPresenceService(
   dependencies: PresenceServiceDependencies,
 ): PresenceService {
-  const { registry, profiles, announce, clock } = dependencies;
+  const { registry, activity, profiles, announce, clock } = dependencies;
   const arriving = new Set<string>();
+
+  const store = (userId: string, at: Date): void => {
+    activity.record(userId, at).catch((error: unknown) => {
+      console.error("Failed to store the last activity:", error);
+    });
+  };
 
   return {
     touch(actor, name) {
@@ -54,19 +66,34 @@ export function createPresenceService(
             clientIds,
           };
           registry.join(person);
-          announce.joined(person, clock.now());
+          const at = clock.now();
+          store(person.userId, at);
+          announce.joined(person, at);
         })
         .catch(() => {})
         .finally(() => { arriving.delete(actor.userId); });
     },
 
     leave(userId) {
-      const person = registry.leave(userId);
-      if (person) announce.left(person, clock.now());
+      const departure = registry.leave(userId);
+      if (!departure) return;
+      store(departure.person.userId, departure.lastSeenAt);
+      announce.left(departure.person, clock.now());
     },
 
     sweep() {
-      for (const { person, lastSeenAt } of registry.sweep()) announce.left(person, lastSeenAt);
+      for (const { person, lastSeenAt } of registry.sweep()) {
+        store(person.userId, lastSeenAt);
+        announce.left(person, lastSeenAt);
+      }
+    },
+
+    async flush() {
+      await Promise.all(registry.snapshot().map(({ person, lastSeenAt }) =>
+        activity.record(person.userId, lastSeenAt).catch((error: unknown) => {
+          console.error("Failed to store the last activity:", error);
+        }),
+      ));
     },
   };
 }

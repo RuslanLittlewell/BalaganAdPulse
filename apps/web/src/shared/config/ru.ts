@@ -502,6 +502,8 @@ export const ru = {
   "platform.column.members": "Участники",
   "platform.column.status": "Статус",
   "platform.column.firstAdmin": "Первый администратор",
+  "platform.column.onboarding": "Онбоардинг",
+  "platform.column.lastActive": "Последняя активность",
   "platform.column.createdAt": "Создана",
   "platform.column.actions": "Действия",
   "platform.status.ACTIVE": "Активна",

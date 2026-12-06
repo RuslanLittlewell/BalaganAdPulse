@@ -2,16 +2,18 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import { trialEndsAtFrom } from "@adpulse/access-policy";
 import { createApp } from "../../src/composition/app.js";
+import { createContainer } from "../../src/composition/create-container.js";
 import { prisma } from "../../src/shared/infrastructure/prisma.js";
 import { resetIdentityRateLimits } from "../../src/modules/identity/presentation/http/identity-http.js";
 import { resetDb } from "../helpers/db.js";
 import { currentOrg, signInAs, signInAsPlatformAdmin } from "../helpers/auth.js";
 import { registerAccount } from "../helpers/registration.js";
 
-const app = createApp();
+const container = createContainer();
+const app = createApp({ container });
 const ORGANIZATIONS = "/api/platform/organizations";
 
-beforeEach(async () => { await resetDb(); resetIdentityRateLimits(); });
+beforeEach(async () => { await resetDb(); resetIdentityRateLimits(); container.presence.clear(); });
 afterAll(async () => { await prisma.$disconnect(); });
 
 const addOrganization = async (
@@ -106,6 +108,16 @@ describe("listing organizations", () => {
       modules: ["DASHBOARD", "PROJECTS", "CRM", "TASKS", "REPORTS"],
       activeMembers: 2,
       createdAt: expect.any(String),
+      onboarding: {
+        steps: [
+          { key: "client", done: false },
+          { key: "project", done: false },
+          { key: "adAccount", done: false },
+          { key: "team", done: true },
+          { key: "kpi", done: false },
+        ],
+      },
+      lastActiveAt: null,
       firstAdmin: null,
     }]);
   });

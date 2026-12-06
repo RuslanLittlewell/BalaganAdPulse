@@ -5,6 +5,7 @@ export type {
   NewOrganization,
   OrganizationChange,
   OrganizationRegistry,
+  PlatformActivity,
   PlatformAdministrators,
   PlatformDependencies,
   RegisteredAccounts,

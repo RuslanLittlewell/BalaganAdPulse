@@ -17,9 +17,10 @@ export interface PresenceDeparture {
 export interface PresenceRegistry {
   seen(userId: string): boolean;
   join(person: PresencePerson): void;
-  leave(userId: string): PresencePerson | null;
+  leave(userId: string): PresenceDeparture | null;
   sweep(): readonly PresenceDeparture[];
   list(): readonly PresencePerson[];
+  snapshot(): readonly PresenceDeparture[];
   clear(): void;
 }
 
@@ -51,7 +52,7 @@ export function createPresenceRegistry(options: PresenceRegistryOptions = {}): P
       const entry = entries.get(userId);
       if (!entry) return null;
       entries.delete(userId);
-      return entry.person;
+      return { person: entry.person, lastSeenAt: new Date(entry.lastSeenAt) };
     },
 
     sweep() {
@@ -65,6 +66,10 @@ export function createPresenceRegistry(options: PresenceRegistryOptions = {}): P
     },
 
     list: () => [...entries.values()].filter(here).map((entry) => entry.person),
+
+    snapshot: () => [...entries.values()]
+      .filter(here)
+      .map((entry) => ({ person: entry.person, lastSeenAt: new Date(entry.lastSeenAt) })),
 
     clear: () => { entries.clear(); },
   };

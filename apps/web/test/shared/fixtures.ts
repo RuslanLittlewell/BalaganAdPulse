@@ -151,6 +151,8 @@ export function aPlatformOrganization(overrides: Partial<PlatformOrganization> =
     modules: ["DASHBOARD", "PROJECTS", "CRM", "TASKS", "REPORTS"],
     activeMembers: 12,
     createdAt: "2026-08-31T12:00:00.000Z",
+    onboarding: { steps: [] },
+    lastActiveAt: null,
     firstAdmin: null,
     ...overrides,
   };

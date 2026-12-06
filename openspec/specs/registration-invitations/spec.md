@@ -125,9 +125,9 @@ Resolving a client invitation SHALL identify the client form, but redeeming a cl
 
 ### Requirement: An invitation link is the only way in
 
-The interface SHALL offer no way to register other than following an invitation link.
+The interface SHALL offer no way to join an existing organization other than following an invitation link. The one other way in is the trial signup, which creates a new organization rather than joining one.
 There SHALL be no screen asking a visitor to type an invitation code, and the sign-in
-screen SHALL NOT offer to create an account.
+screen SHALL NOT offer to join an organization; it MAY link to the trial page.
 
 The API SHALL continue to refuse a registration carrying no invitation code, or one that
 cannot be redeemed. Removing the screen removes a way to ask, not the rule.
@@ -138,7 +138,7 @@ blank page.
 #### Scenario: Nothing offers to create an account
 
 - **WHEN** a signed-out visitor opens the sign-in screen
-- **THEN** it offers no link to a registration screen
+- **THEN** it offers no invitation-code screen, and its only link to registering leads to the trial page
 
 #### Scenario: A bookmark for the removed screen
 
@@ -323,13 +323,13 @@ their own client, and SHALL be told a stranger's invitation does not exist.
 Whichever form a link opens — employee, client or joining — an invitation bound to an
 address SHALL have that address shown as the account's email and used to register, with
 no email field to fill in. The client form SHALL also use it as the new client's contact
-email. An invitation bound to no address SHALL keep asking for one.
+email. An invitation bound to no address SHALL keep asking for one. The address SHALL be
+confirmed by mail like any other before the account exists.
 
 #### Scenario: A client invitation bound to an address
 
 - **WHEN** a visitor completes the client form of an invitation bound to `owner@acme.com`
-- **THEN** the account and the client's contact both carry `owner@acme.com`, and no email
-  was asked for
+- **THEN** the confirmation email goes to `owner@acme.com`, and once confirmed the account and the client's contact both carry it, and no email was asked for
 
 #### Scenario: An unbound invitation
 
@@ -345,3 +345,22 @@ shows.
 #### Scenario: An invitation sent before the fix
 - **WHEN** a visitor opens `/regustration/ABCDEFGH`
 - **THEN** the address becomes `/registration/ABCDEFGH` and the invitation's form is shown
+
+### Requirement: Registration forms require Telegram
+
+The employee, client and joining forms SHALL show a Telegram field marked as required, SHALL refuse to submit while it is empty, and the API SHALL refuse a registration without a non-empty `telegram`, and a client registration without `client.telegram`. A handle SHALL be accepted with or without a leading `@`.
+
+#### Scenario: An empty field
+
+- **WHEN** a visitor submits a registration form with Telegram empty
+- **THEN** the form shows that Telegram is required and sends no request
+
+#### Scenario: The API refuses it too
+
+- **WHEN** a registration is sent without `telegram`
+- **THEN** the API responds 400 and stores nothing
+
+#### Scenario: Existing accounts
+
+- **WHEN** a member registered before this rule signs in
+- **THEN** they are not asked for a Telegram handle

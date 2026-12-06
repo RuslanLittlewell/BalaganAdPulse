@@ -31,27 +31,27 @@ The profile dialog SHALL list Account before General using the application's exi
 
 ### Requirement: Members can choose Russian or English
 
-The interface SHALL offer Russian and English, default to Russian and retain the selected language in the current browser. Saving a new language SHALL apply the corresponding interface dictionary, including navigation and profile settings, and set the document language. Unsupported saved values SHALL use Russian.
+The interface SHALL offer Russian and English and default to Russian. The language SHALL belong to the account: saving a new language in profile settings SHALL store it on the signed-in account and in the current browser, apply the corresponding interface dictionary, including navigation and profile settings, and set the document language. The dialog SHALL remain open and the language SHALL remain unchanged when the account refuses the save. Whenever a signed-in session is described with an account language that differs from the language the browser uses, the interface SHALL switch to the account's language. An account that has never stored a language SHALL take the language already chosen in that browser, if any. Pages shown before sign-in SHALL use the language last used in the browser. Unsupported saved values SHALL use Russian.
 
 #### Scenario: Choosing English
 - **WHEN** a member saves English as their language
 - **THEN** the interface displays English and keeps English after reloading
 
-### Requirement: Members can retain a campaign CRM preference
+#### Scenario: Signing in to the same account elsewhere
+- **WHEN** a member saved English and another person signs in to the same account in a browser that used Russian
+- **THEN** the interface displays English for that person
 
-General SHALL contain an off-by-default switch labelled CRM by campaign. Saving it SHALL retain a boolean preference for that member in the current browser. Turning it on SHALL add a campaign select to the CRM menu column. The switch SHALL NOT change CRM routes, permissions or data. General SHALL NOT display the language reload or planned feature explanatory block.
+#### Scenario: A refused save
+- **WHEN** a member saves English and the account cannot store it
+- **THEN** the dialog remains open with an error and the interface stays in its current language
 
-#### Scenario: Enabling the planned feature
-- **WHEN** a member enables the campaign CRM switch and saves General settings
-- **THEN** reopening settings shows the switch on and the CRM shows the campaign select
+#### Scenario: An account without a language
+- **WHEN** a member who chose English in this browser before languages were stored on accounts signs in
+- **THEN** English is stored on the account and the interface remains in English
 
-#### Scenario: A different member
-- **WHEN** another member opens settings in the same browser
-- **THEN** the first member's campaign CRM choice is not used for that member
-
-#### Scenario: Viewing General
-- **WHEN** a member opens General
-- **THEN** its preference controls appear without the language reload and planned feature explanations
+#### Scenario: Before sign-in
+- **WHEN** a person opens the sign-in page in a browser last used in English
+- **THEN** the sign-in page displays English
 
 ### Requirement: Successful saves close profile settings
 
@@ -104,3 +104,24 @@ The language, theme, Telegram and campaign CRM captions in General SHALL be plai
 #### Scenario: Using a control
 - **WHEN** a member operates a General select or switch directly
 - **THEN** it remains accessible by its setting name and works as before
+
+### Requirement: General holds no explanatory blocks or CRM switch
+
+General SHALL NOT display the language reload or planned feature explanatory block, and SHALL NOT
+hold a CRM by campaign switch, which is a setting of the project.
+
+#### Scenario: Viewing General
+- **WHEN** a member opens General
+- **THEN** its preference controls appear without the language reload and planned feature explanations and without a CRM by campaign switch
+
+### Requirement: Administrators see a Tariff tab in profile settings
+
+For an organization `ADMIN` whose session carries a tariff, the profile dialog SHALL list a Tariff tab after Security. It SHALL show the plan name and price, who it is for, the end of the trial when there is one, the usage of each limited resource against its limit, and the note that the plan changes through the platform administrator. Other members SHALL NOT see the tab. The dialog SHALL still select Account on every opening.
+
+#### Scenario: Opening the tab
+- **WHEN** an administrator opens profile settings and selects Tariff
+- **THEN** the plan, the trial end and the usage bars are shown
+
+#### Scenario: A member who is not an administrator
+- **WHEN** a manager opens profile settings
+- **THEN** the tabs are Account, General and Security only

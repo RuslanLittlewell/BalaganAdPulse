@@ -99,11 +99,12 @@ export function createWebsiteIntakeRouter(intake: WebsiteIntakeUseCases): Router
     const parsed = marquizWebhookSchema.safeParse(bodyOf(req) ?? {});
     const lead = parsed.success ? marquizLeadOf(parsed.data) : null;
     if (!lead) throw new AppError('validation', 'The body is not a Marquiz submission');
-    await intake.receive({ key: keyOf.get(req)!, origin: undefined, lead, campaignId: textParam(req, 'campaignId') }, true);
+    await intake.receive({ key: keyOf.get(req)!, origin: undefined, lead }, true);
     res.status(200).json({ ok: true });
   })];
   router.post('/marquiz/:key', ...marquiz);
-  router.post('/marquiz/:key/:campaignId', ...marquiz);
+
+  router.use((_req, _res, next) => { next(new AppError('not-found', 'Not found')); });
 
   return router;
 }

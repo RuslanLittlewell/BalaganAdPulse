@@ -29,13 +29,15 @@ recorded.
 
 An ad set SHALL report its result type, and an ad SHALL report the type of its ad set. A campaign
 SHALL report the types its ad sets optimise for, whatever the period, and a Google campaign SHALL
-report the types of its account's conversion categories. The figures of a campaign, an ad set, an
+report the types of its account's conversion categories. A Yandex campaign, ad group and ad SHALL
+report the type conversions, and their results of that type SHALL be their conversions, with
+their whole spend. The figures of a campaign, an ad set, an
 ad, a project summary, a dashboard project and each of its days SHALL include, for the requested
 period, the results and the spend of each result type, largest first. A Google campaign, ad group
 or ad SHALL take its results of a type from its conversions in that type's categories, and the
 spend of each of its types SHALL be its whole spend, since Google does not divide spend between
-conversion actions. Results of a campaign with no ad sets other than a Google campaign SHALL be
-reported as unknown.
+conversion actions. Results of a campaign with no ad sets other than a Google or Yandex campaign
+SHALL be reported as unknown.
 
 #### Scenario: A campaign of two kinds
 - **WHEN** a campaign has one ad set optimising for messages with 120 results and 3000 spent and
@@ -65,6 +67,14 @@ reported as unknown.
 #### Scenario: A Google ad group
 - **WHEN** an ad group of that campaign holds 3 of the lead form conversions
 - **THEN** its figures report leads 3
+
+#### Scenario: A Yandex campaign
+- **WHEN** a Yandex campaign spent 500 and had 9 conversions in the period
+- **THEN** it reports the type conversions, and its figures report conversions 9 for 500
+
+#### Scenario: A Yandex ad group
+- **WHEN** an ad group of that campaign had 4 of the conversions and spent 200
+- **THEN** it reports the type conversions, and its figures report conversions 4 for 200
 
 ### Requirement: Results of different types are listed apart
 

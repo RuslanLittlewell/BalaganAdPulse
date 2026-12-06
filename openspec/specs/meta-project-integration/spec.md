@@ -45,7 +45,7 @@ The system SHALL let an agency member whose role may manage integrations connect
 
 ### Requirement: Idempotent advertising import
 
-The server SHALL import campaigns, ad sets, ads and daily spend, impressions, reach, clicks, conversions, results and revenue into the connected project using all result pages. The initial and subsequent imports SHALL refresh the last 30 completed days in the account's timezone. Daily metrics SHALL be requested separately at each hierarchy level to preserve non-additive reach. Conversions SHALL use Meta's aggregate `lead` action, and revenue SHALL use aggregate `purchase` action values, with missing values zero and no summation of overlapping aliases. Results SHALL use Meta's `results` field — the figure Ads Manager shows as Results, counted towards the goal each ad set is optimised for — summing the default-attribution value of every indicator the row reports, with a missing field zero and a fractional value rounded to the nearest whole result. Imported data MUST retain external identifiers. Currency mismatch with the project SHALL prevent import and be explained without silently converting amounts. The import SHALL NOT read or copy creatives; those are fetched when an ad's preview is first opened.
+The server SHALL import campaigns, ad sets, ads and daily spend, impressions, reach, clicks, conversions, results and revenue into the connected project using all result pages. The initial and subsequent imports SHALL refresh the last 30 completed days in the account's timezone. Daily metrics SHALL be requested separately at each hierarchy level to preserve non-additive reach. Conversions SHALL use Meta's aggregate `lead` action, and revenue SHALL use aggregate `purchase` action values, with missing values zero and no summation of overlapping aliases. Results SHALL use Meta's `results` field — the figure Ads Manager shows as Results, counted towards the goal each ad set is optimised for — summing the default-attribution value of every indicator the row reports, with a missing field zero and a fractional value rounded to the nearest whole result. Imported data MUST retain external identifiers. When Meta reports figures for a campaign, ad set or ad that the account's campaign, ad set or ad list leaves out, such as an archived or deleted one, the import SHALL read that object and every parent the lists leave out from Meta by identifier and import them with their figures, an archived or deleted object as ended. When Meta refuses to describe such an object, the import SHALL leave out that object, the objects under it and their figures, SHALL import the rest of the account, and SHALL record the left-out identifiers in the server log. Currency mismatch with the project SHALL prevent import and be explained without silently converting amounts. The import SHALL NOT read or copy creatives; those are fetched when an ad's preview is first opened.
 
 #### Scenario: Repeat import
 - **WHEN** the same account is synchronized twice
@@ -71,6 +71,18 @@ The server SHALL import campaigns, ad sets, ads and daily spend, impressions, re
 #### Scenario: A day with no results
 - **WHEN** a row carries no `results` field
 - **THEN** the day is imported with zero results
+
+#### Scenario: An ad archived after it delivered
+- **WHEN** an ad showed impressions on a day inside the refreshed window and was archived afterwards, so the account's ad list leaves it out
+- **THEN** the import succeeds, the ad is imported as ended under its ad set, and its figures for that day are imported
+
+#### Scenario: An archived ad set with its ad
+- **WHEN** an archived ad set and its archived ad both have figures inside the refreshed window and the lists leave both out
+- **THEN** both are imported as ended with their figures, the ad under the ad set and the ad set under its campaign
+
+#### Scenario: An object Meta refuses to describe
+- **WHEN** Meta reports figures for an ad but refuses to return that ad by its identifier
+- **THEN** the rest of the account is imported, and that ad and its figures are left out
 
 ### Requirement: Manual refresh and visible status
 
@@ -116,15 +128,16 @@ An authorized member SHALL be able to disconnect one account, delete its saved c
 
 Next to a project's integration panels, a member who may manage integrations SHALL find an
 add control drawn with a dashed border. Choosing it SHALL open a window listing Meta,
-Google, Search Console, Yandex, TikTok and GPT. Meta, Google and Search Console SHALL be
+Google, Search Console, Yandex, TikTok and GPT. Meta, Google, Search Console and Yandex SHALL be
 selectable; the others SHALL be shown as not yet available. Choosing Meta SHALL open the Meta
 connection form for a new connection; choosing Google SHALL start connecting a Google Ads
-account; choosing Search Console SHALL start connecting a Search Console site.
+account; choosing Search Console SHALL start connecting a Search Console site; choosing Yandex
+SHALL start connecting a Yandex Direct account.
 A member who may not manage integrations SHALL see no add control.
 
 #### Scenario: Choosing a provider
 - **WHEN** an authorized member activates the add control
-- **THEN** a window lists Meta, Google, Search Console, Yandex, TikTok and GPT, and Meta, Google and Search Console can be chosen
+- **THEN** a window lists Meta, Google, Search Console, Yandex, TikTok and GPT, and Meta, Google, Search Console and Yandex can be chosen
 
 #### Scenario: Connecting Meta from the window
 - **WHEN** the member chooses Meta
@@ -137,6 +150,10 @@ A member who may not manage integrations SHALL see no add control.
 #### Scenario: Connecting Search Console from the window
 - **WHEN** the member chooses Search Console
 - **THEN** Google sign-in for Search Console starts, and after it the member chooses one of the sites it reaches
+
+#### Scenario: Connecting Yandex from the window
+- **WHEN** the member chooses Yandex
+- **THEN** Yandex sign-in starts for a new connection on this project
 
 #### Scenario: No add control without the permission
 - **WHEN** a member without the integration permission opens a project
@@ -221,8 +238,8 @@ application, so opening the window makes no request to another host.
 Each connection's panel SHALL be titled by its provider's logo followed by the product's
 name: the Meta logo and Facebook Ads for a Meta connection, the Google Ads logo and
 Google Ads for a Google connection, the Search Console logo and Google Search Console for a
-site connection. The logo SHALL be hidden from assistive technology, so the panel and its
-heading are named by the product alone.
+site connection, the Я mark and Яндекс Директ for a Yandex connection. The logo SHALL be hidden
+from assistive technology, so the panel and its heading are named by the product alone.
 
 #### Scenario: A Meta connection
 - **WHEN** a member who manages integrations opens a project with a Meta connection
@@ -236,6 +253,10 @@ heading are named by the product alone.
 - **WHEN** the project also has a connected site
 - **THEN** that panel is titled by the Search Console logo and Google Search Console
 
+#### Scenario: A Yandex connection
+- **WHEN** the project also has a Yandex connection
+- **THEN** that panel is titled by the Я mark and Яндекс Директ, and is named Яндекс Директ
+
 ### Requirement: The connections block is titled
 A project page's block of advertising connections SHALL open with a second-level heading,
 Интеграции, styled like the other section titles of the page. The heading SHALL be shown
@@ -248,3 +269,23 @@ exactly when the block is: a member who may not manage integrations sees neither
 #### Scenario: A guest
 - **WHEN** a guest opens a project page
 - **THEN** no Интеграции heading is shown
+
+### Requirement: A Meta campaign runs only while one of its ads runs
+
+The Meta import SHALL store an ad set that Meta reports as active or learning as paused when none of its imported ads is active or learning. It SHALL store a campaign that Meta reports as active or learning as paused when none of its ad sets is active or learning after that rule. Every other status SHALL be stored as Meta reports it, and every ad SHALL keep the status Meta reports.
+
+#### Scenario: Every ad paused
+- **WHEN** Meta reports a campaign and its ad set as active and the ad set's only ad as paused
+- **THEN** the import stores the ad set and the campaign as paused, and the ad as paused
+
+#### Scenario: One ad still running
+- **WHEN** an active ad set holds one paused ad and one active ad
+- **THEN** the import stores the ad set and its campaign as active
+
+#### Scenario: A campaign without ads
+- **WHEN** Meta reports a campaign as active and none of its ad sets holds an ad
+- **THEN** the import stores the campaign as paused
+
+#### Scenario: A rejected ad set stays rejected
+- **WHEN** Meta reports an ad set as rejected and its ads as paused
+- **THEN** the import stores the ad set as rejected

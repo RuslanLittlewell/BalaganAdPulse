@@ -46,8 +46,7 @@ choice, the system preference applies.
 Its opening SHALL greet the visitor as the app's sign-in page does: the light rays behind, and the
 handwritten Balagan signature centred above the heading and its lead text. Below the lead text the
 opening SHALL offer a free one-month trial and signing in to the app. Choosing the trial SHALL lead to
-the contact form with the topic Пробный период chosen, since organisations are created by the
-platform administrator and nobody registers without an invitation. Below the actions the opening
+the app's `/trial` page, where the visitor registers an organization of their own. Below the actions the opening
 SHALL show an imitation of the app's dashboard across the full width of the content, laid out as
 the dashboard is: its navigation, the header with the period, the summary tiles, a row with the
 month's KPI doughnut, the important notices, the tasks due soon and the sources, and the projects
@@ -86,8 +85,7 @@ and the pages SHALL read the same where WebGL or scripts are unavailable.
 
 #### Scenario: Asking for a trial
 - **WHEN** a visitor chooses Попробовать бесплатно
-- **THEN** the page scrolls to the contact form with the topic Пробный период chosen, and no
-  registration form is offered
+- **THEN** the browser opens the app's `/trial` page
 
 #### Scenario: Switching the scheme
 - **WHEN** a visitor whose system is dark chooses the light scheme in the header
@@ -163,7 +161,7 @@ and SHALL offer no module names to choose from.
 ### Requirement: The connections section shows what BalaganBI connects to
 
 The connections section SHALL open with its heading, a lead text and the same free-trial action
-as the opening, leading to the contact form with the topic Пробный период chosen, followed by a
+as the opening, leading to the app's `/trial` page, followed by a
 bento of three diagrams above the connection guides:
 the client's accounts flowing through BalaganBI into reports, a hub of every integration, and the
 last 30 days of figures. The hub SHALL name the integrations BalaganBI has, Meta Ads, Google Ads,
@@ -192,7 +190,7 @@ pointer. For a visitor who prefers reduced motion they SHALL stand still.
 
 #### Scenario: Asking for a trial from the connections
 - **WHEN** a visitor chooses Попробовать бесплатно in the connections section
-- **THEN** the page scrolls to the contact form with the topic Пробный период chosen
+- **THEN** the browser opens the app's `/trial` page
 
 ### Requirement: The contact form collects an email and a phone
 

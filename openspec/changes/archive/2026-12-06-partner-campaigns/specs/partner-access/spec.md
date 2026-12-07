@@ -48,21 +48,39 @@ other member SHALL see the project's figures as before.
 ### Requirement: The CRM board shows the partner's leads
 
 For a `PARTNER`, the project's CRM board, its lead counts by stage and the leads' activity, notes
-and files SHALL include only leads that name one of the partner's campaigns. A partner SHALL see
-the board's columns and fields and SHALL create, edit and move those leads and add notes and files
-to them. Every lead a partner creates SHALL name one of the partner's campaigns: a lead created
-without a campaign SHALL take the partner's campaign when they hold only one, and SHALL be refused
-with a request to choose one when they hold several; the lead form SHALL offer the partner's
-campaigns. A partner MAY move a lead to another of their own campaigns, and SHALL NOT give a lead a
-campaign they do not hold, delete a lead, or create, rename, reorder or delete a column or a field;
-such requests SHALL be refused with 403, and a request about a lead they do not see SHALL be
-answered as not found. A partner SHALL assign a lead only to partners who share one of their
-campaigns. Leads imported for one of the partner's campaigns SHALL appear on the partner's board as
-they appear on the project's board.
+and files SHALL include only leads that name one of the partner's campaigns and the project's
+leads that name no campaign. A partner SHALL see the board's columns and fields and SHALL create,
+edit and move those leads and add notes and files to them. Every lead a partner creates SHALL name
+one of the partner's campaigns: a lead created without a campaign SHALL take the partner's
+campaign when they hold only one, and SHALL be refused with a request to choose one when they hold
+several; the lead form SHALL offer the partner's campaigns. Editing or moving a lead that names no
+campaign SHALL leave it without one unless the partner gives it one of their campaigns. A partner
+MAY move a lead to another of their own campaigns, and SHALL NOT give a lead a campaign they do not
+hold, delete a lead, or create, rename, reorder or delete a column or a field; such requests SHALL
+be refused with 403, and a request about a lead they do not see SHALL be answered as not found. A
+partner SHALL assign a lead only to partners who share one of their campaigns. Leads imported for
+one of the partner's campaigns SHALL appear on the partner's board as they appear on the project's
+board.
 
 #### Scenario: The partner's leads
-- **WHEN** the Gealan board holds 600 leads, 120 naming «Окна Север» and 80 naming «Окна Юг»
-- **THEN** a partner of both campaigns sees those 200 leads and stage counts over them alone
+- **WHEN** the Gealan board holds 600 leads, 120 naming «Окна Север», 80 naming «Окна Юг», 50
+  naming no campaign and the rest naming «Окна Восток»
+- **THEN** a partner of «Окна Север» and «Окна Юг» sees those 250 leads and stage counts over them
+  alone
+
+#### Scenario: A lead without a campaign
+- **WHEN** a quiz lead reaches «Gealan» without a campaign
+- **THEN** every partner of a Gealan campaign sees it on their board and the leads of «Окна Восток»
+  stay hidden from partners of other campaigns
+
+#### Scenario: Working a lead without a campaign
+- **WHEN** a partner of «Окна Север» and «Окна Юг» renames a lead that names no campaign and moves
+  it to another column
+- **THEN** both changes are saved and the lead still names no campaign
+
+#### Scenario: Taking a lead without a campaign
+- **WHEN** a partner of «Окна Север» gives a lead that names no campaign the campaign «Окна Север»
+- **THEN** the lead names «Окна Север» and a partner of only «Окна Юг» no longer sees it
 
 #### Scenario: A lead taken by phone
 - **WHEN** a partner of «Окна Север» and «Окна Юг» creates a lead from a phone call and picks «Окна Юг»
@@ -97,16 +115,27 @@ they appear on the project's board.
 
 ### Requirement: A partner's session, menu and landing page
 
-The session of a `PARTNER` SHALL describe the role, the partner's campaigns and their project. The
-menu SHALL offer the partner's project and, when the organization has the CRM module, the CRM, and
-nothing else. After signing in, a partner SHALL land on their project's page, which SHALL show the
-figures and campaign table of the partner's campaigns and no connections, KPI settings, documents,
-reports, share link or activity log. Notifications SHALL concern only leads the partner sees.
+The session of a `PARTNER` SHALL describe the role, the partner's campaigns and their project.
+When the organization has the CRM module, the menu SHALL offer the CRM and nothing else, a partner
+SHALL land on the CRM after signing in, and an address of the projects module SHALL take the
+partner to the CRM. When the organization has no CRM module, the menu SHALL offer the partner's
+project and nothing else, and a partner SHALL land on their project's page. The project page, when
+shown to a partner, SHALL show the figures and campaign table of the partner's campaigns and no
+connections, KPI settings, documents, reports, share link or activity log. Notifications SHALL
+concern only leads the partner sees.
 
 #### Scenario: Signing in
-- **WHEN** a partner of «Окна Север» and «Окна Юг» signs in
-- **THEN** the project page of «Gealan» opens with both campaigns, and the menu shows the project
-  and CRM only
+- **WHEN** a partner of «Окна Север» and «Окна Юг» signs in to an organization with the CRM module
+- **THEN** the CRM opens on the Gealan board, and the menu shows the CRM only
+
+#### Scenario: Opening a project address
+- **WHEN** that partner opens the address of the Gealan project page or of the campaign «Окна Север»
+- **THEN** the CRM opens instead
+
+#### Scenario: No CRM module
+- **WHEN** a partner signs in to an organization without the CRM module
+- **THEN** the project page of «Gealan» opens with the partner's campaigns, and the menu shows the
+  project only
 
 #### Scenario: Agency and client unchanged
 - **WHEN** an agency manager or a person of Gealan opens the same project

@@ -53,7 +53,7 @@ These settings SHALL be remembered per person and client in the browser, separat
 
 ### Requirement: Leads have a table layout
 
-Настройки on the leads page SHALL offer Таблица next to Канбан and Календарь. The table SHALL list the leads that pass the search and filters:
+The CRM header SHALL offer Таблица next to Канбан and Задачи. The table SHALL list the leads that pass the search and filters:
 - one row per lead;
 - the name first and the stage as a colored pill;
 - the chosen card fields as further columns, in their order.

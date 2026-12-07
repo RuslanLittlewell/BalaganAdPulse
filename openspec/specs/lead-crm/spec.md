@@ -164,7 +164,8 @@ The dashboard's project table column chooser SHALL offer the columns Лид (Н�
 
 Every board SHALL show four fixed stages, always in the same relative order: `NEW` (Новый),
 `QUALIFIED` (Квалифицированный), `TARGET` (Целевой), `PROPOSAL` (КП). Fixed stages SHALL NOT
-be renamed, deleted, or moved relative to one another. A board's custom columns SHALL each sit
+be deleted, recolored or moved relative to one another, and `NEW` SHALL NOT be renamed; the
+other three MAY carry a name of the board's own. A board's custom columns SHALL each sit
 in exactly one of the five positions this creates — before `NEW`, between `NEW` and
 `QUALIFIED`, between `QUALIFIED` and `TARGET`, between `TARGET` and `PROPOSAL`, or after
 `PROPOSAL` — and SHALL keep their stored order within that position. A placeholder column
@@ -200,7 +201,7 @@ remain a manual decision without mandatory fields or automatic checks.
 - **THEN** only its stage, ordering, update metadata and history change
 
 ### Requirement: Project board columns are created, renamed, reordered and deleted
-A member who may manage leads on a board SHALL be able to create a custom column with a name, rename it, recolor it, move it one place left or right among all of the board's columns — crossing a fixed stage where that is the next position in either direction — and delete it. A newly created column SHALL be placed last, after every fixed stage and every existing custom column, and SHALL be серый. Column names SHALL be trimmed, nonblank, at most 50 characters, and unique on their board without regard to case, including the fixed stage names. A board SHALL hold at most 20 custom columns. Deleting a column SHALL require confirmation stating how many leads it holds, and SHALL move those leads to the end of Новый in their existing order in the same transaction. Columns SHALL belong to one project board and SHALL be removed with it.
+A member who may manage leads on a board SHALL be able to create a custom column with a name, rename it, recolor it, move it one place left or right among all of the board's columns — crossing a fixed stage where that is the next position in either direction — and delete it. A newly created column SHALL be placed last, after every fixed stage and every existing custom column, and SHALL be серый. Column names SHALL be trimmed, nonblank, at most 50 characters, and unique on their board without regard to case, including the board's names of the fixed stages. A board SHALL hold at most 20 custom columns. Deleting a column SHALL require confirmation stating how many leads it holds, and SHALL move those leads to the end of Новый in their existing order in the same transaction. Columns SHALL belong to one project board and SHALL be removed with it.
 
 #### Scenario: Create a column
 - **WHEN** a member activates Добавить столбец and enters Встреча
@@ -208,6 +209,10 @@ A member who may manage leads on a board SHALL be able to create a custom column
 
 #### Scenario: Duplicate name
 - **WHEN** a member names a column Целевой or the name of an existing column in any letter case
+- **THEN** the API responds 400 and nothing changes
+
+#### Scenario: The name of a renamed stage
+- **WHEN** Целевой is renamed Горячий and a member names a custom column Горячий
 - **THEN** the API responds 400 and nothing changes
 
 #### Scenario: Rename a column
@@ -240,7 +245,7 @@ A member who may manage leads on a board SHALL be able to create a custom column
 - **THEN** the column and its leads are unchanged
 
 #### Scenario: Fixed stages cannot be changed
-- **WHEN** a request renames, recolors, moves or deletes a fixed stage
+- **WHEN** a request recolors, moves or deletes a fixed stage, or renames `NEW`
 - **THEN** the API responds 400 and nothing changes
 
 #### Scenario: Columns of one project only
@@ -481,3 +486,79 @@ The header's Добавить лид and every board column's add control SHALL 
 #### Scenario: Adding from a column
 - **WHEN** a member starts a lead in Целевой, enters its name and amount, and submits the side panel
 - **THEN** the lead is created in Целевой with that amount and its record panel opens
+
+### Requirement: A board names three of its fixed stages
+A member who may manage a board's columns SHALL be able to rename `QUALIFIED`, `TARGET` and
+`PROPOSAL` on that board from the column menu. `NEW` SHALL keep its name. A new stage name SHALL
+follow the rules of a column name. A renamed stage SHALL keep its place, color, leads and stage
+identity, so stage counts, campaign tables, imports and integrations treat it as before. The name
+SHALL apply to that board only. Renaming a stage to its original name SHALL return it to the
+original, which the interface shows in the member's language. The board, the lead table, the
+filters, the lead panel, the lead history and the leads listed on a person or an organization
+SHALL show the board's name of the stage.
+
+#### Scenario: Rename a fixed stage
+- **WHEN** a member renames Целевой to Горячий
+- **THEN** the column Горячий keeps its place, color and leads, and the lead panel offers Горячий as a stage
+
+#### Scenario: Новый keeps its name
+- **WHEN** a request renames `NEW`
+- **THEN** the API responds 400 and nothing changes
+
+#### Scenario: Another board
+- **WHEN** a member renames КП to Договор on project A's board
+- **THEN** project B's board still shows КП
+
+#### Scenario: Back to the original name
+- **WHEN** a member renames Горячий back to Целевой
+- **THEN** the stage is shown as Целевой in Russian and as Target in English
+
+#### Scenario: History under the new name
+- **WHEN** a lead was moved to Целевой and the stage is then renamed Горячий
+- **THEN** the lead history shows the move to Горячий
+
+### Requirement: Website and imported leads are linked to the ad their tags name
+
+A lead that arrived from a website, a Marquiz quiz or a table import SHALL be linked to an ad of its board's project found from its UTM tags: source, medium, campaign, content or term. A whole number in a tag SHALL name an ad when it equals the ad's external ID. When it equals the external ID of an ad set, it SHALL name the ad of that set whose name equals one of the lead's tags, ignoring letter case and surrounding spaces, or the set's only ad when the set has one. A lead that names no campaign SHALL also be linked to the campaign that holds that ad. A lead that names a campaign SHALL only be linked to an ad of that campaign. When the tags name several different ads of the project, the lead SHALL be linked to none of them. A lead already linked to an ad SHALL keep it, and an ad of another project SHALL never be linked.
+
+The link SHALL be made when the lead arrives and again after every advertising import of the project, so that a lead whose ad was not imported yet is linked once an import brings the ad in, without member action. Leads created by a member SHALL be left alone.
+
+#### Scenario: The ad set ID in utm_term and the ad name in utm_content
+- **WHEN** an imported lead carries `utm_term=120248687157100485`, the external ID of an ad set of the project with three ads, and `utm_content=1 creo | vid | broad - house | 18.11.26`, the name of one of them
+- **THEN** the lead is linked to that ad and to the campaign that holds it
+
+#### Scenario: An ad set without a matching name
+- **WHEN** a lead's tag holds the ID of an ad set with several ads and no tag equals the name of one of them
+- **THEN** the lead is linked to no ad
+
+#### Scenario: The ad ID in utm_term
+- **WHEN** a website lead with no campaign arrives with `utm_term=120248687922910485` and the project holds an ad with that external ID in campaign "Весна"
+- **THEN** the lead is linked to that ad and to "Весна"
+
+#### Scenario: The ad imported later
+- **WHEN** a table import brings a lead whose `utm_content` holds an ad ID the project does not hold yet, and a later advertising import brings that ad
+- **THEN** the lead is linked to the ad after that import and its board updates without a reload
+
+#### Scenario: The ad of another campaign
+- **WHEN** a quiz lead bound to campaign "Весна" carries the ID of an ad of campaign "Осень"
+- **THEN** the lead stays in "Весна" and is linked to no ad
+
+#### Scenario: Several ads named
+- **WHEN** a lead's tags hold the IDs of two different ads of the project
+- **THEN** the lead is linked to no ad
+
+#### Scenario: A partner's campaign
+- **WHEN** a lead with no campaign is linked through its ad to the campaign a partner works on
+- **THEN** that partner sees it as a lead of the campaign and partners of other campaigns no longer see it
+
+### Requirement: Website and imported leads show the creative of their ad
+
+The Информация tab of a lead that arrived from a website, a Marquiz quiz or a table import SHALL name the ad the lead is linked to and SHALL offer that ad's creative preview, showing the creatives as the campaign drill-down shows them. A lead linked to no ad SHALL show neither.
+
+#### Scenario: Viewing the creative of a website lead
+- **WHEN** a member opens Информация of a website lead linked to an ad and chooses the preview
+- **THEN** the ad's creatives are shown
+
+#### Scenario: A lead without an ad
+- **WHEN** a member opens Информация of an imported lead whose tags name no ad of the project
+- **THEN** the tab shows the tags and offers no creative preview

@@ -54,6 +54,8 @@ named, and the last activity as a date and time, or a dash when absent.
 - **WHEN** no member of an organization has made an authenticated request
 - **THEN** the table shows a dash for its last activity
 
+## ADDED Requirements
+
 ### Requirement: Activity and onboarding progress are visible to the platform administrator only
 
 The last activity time and the onboarding progress of an organization SHALL be returned

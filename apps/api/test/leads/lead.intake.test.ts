@@ -237,8 +237,8 @@ describe("links website and imported leads to the ad their tags name", () => {
     return { campaign, ad };
   }
 
-  const arrive = (utm: Partial<typeof tags>, campaignId?: string) => unitOfWork.run((context) => intake.deliverWebsite(context, {
-    orgId, projectId, submittedAt: new Date("2026-11-20T10:00:00Z"), ...(campaignId ? { campaignId } : {}),
+  const arrive = (utm: Partial<typeof tags>) => unitOfWork.run((context) => intake.deliverWebsite(context, {
+    orgId, projectId, submittedAt: new Date("2026-11-20T10:00:00Z"),
     lead: { externalId: `w${++website}`, name: "Сайт", company: null, phone: null, email: null, pageUrl: null, referrer: null, answers: [], ...tags, ...utm },
   }));
   const websiteLead = () => prisma.lead.findFirstOrThrow({ where: { orgId, origin: "WEBSITE" }, orderBy: { createdAt: "desc" } });
@@ -274,7 +274,7 @@ describe("links website and imported leads to the ad their tags name", () => {
     const spring = await seedAd("Весна", "100000000000001");
     await seedAd("Осень");
 
-    await arrive({ utmTerm: AD }, spring.campaign.id);
+    await arrive({ utmTerm: AD, utmCampaign: "Весна" });
 
     expect(await websiteLead()).toMatchObject({ adId: null, campaignId: spring.campaign.id });
   });
@@ -282,7 +282,7 @@ describe("links website and imported leads to the ad their tags name", () => {
   it("links the ad of the lead's own campaign", async () => {
     const { campaign, ad } = await seedAd("Весна");
 
-    await arrive({ utmTerm: AD }, campaign.id);
+    await arrive({ utmTerm: AD, utmCampaign: "Весна" });
 
     expect(await websiteLead()).toMatchObject({ adId: ad.id, campaignId: campaign.id });
   });

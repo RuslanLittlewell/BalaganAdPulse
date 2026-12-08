@@ -116,7 +116,7 @@ export function createWebsiteIntakeUseCases(d: {
         throw new AppError('forbidden', WEBSITE_KEY_REFUSED);
       }
       const target = { orgId: live.orgId, projectId: live.projectId };
-      const { created } = await d.unitOfWork.run((context) => d.intake.deliverWebsite(context, { ...target, lead, submittedAt: d.clock.now() }));
+      const { created } = await d.unitOfWork.run((context) => d.intake.deliverWebsite(context, { ...target, lead, submittedAt: d.clock.now(), partnerMembershipId: live.partnerMembershipId }));
       if (created) d.intake.announce(target);
     },
   };

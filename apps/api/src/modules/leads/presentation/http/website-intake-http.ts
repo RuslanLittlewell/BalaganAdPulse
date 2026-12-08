@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import express, { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import { AppError } from '#shared/domain/index.js';
+import type { ActorContext } from '#shared/application/index.js';
 import { createRateLimit } from '#shared/presentation/rate-limit.js';
 import { WEBSITE_KEY_REFUSED, type WebsiteIntakeUseCases } from '#modules/leads/application/website-intake-use-cases.js';
+import type { PartnerIntakeUseCases } from '#modules/leads/application/partner-intake-use-cases.js';
 import { WEBSITE_KEY } from '#modules/leads/domain/website-intake.js';
 import { WEBSITE_INTAKE_SCRIPT } from './website-intake-script.js';
 import { allowSitesSchema, websiteLeadOf, websiteLeadSchema } from './website-intake-schemas.js';
@@ -109,7 +111,7 @@ export function createWebsiteIntakeRouter(intake: WebsiteIntakeUseCases): Router
   return router;
 }
 
-export function createWebsiteKeyRouter(intake: WebsiteIntakeUseCases): Router {
+export function createWebsiteKeyRouter(intake: WebsiteIntakeUseCases, partners: PartnerIntakeUseCases): Router {
   const router = Router();
   const actorOf = (req: Request) => {
     if (!req.actor) throw new AppError('unauthorized', 'Authentication required');
@@ -132,5 +134,27 @@ export function createWebsiteKeyRouter(intake: WebsiteIntakeUseCases): Router {
     await intake.remove(actorOf(req), req.params.id);
     res.status(204).send();
   }));
+  addPartnerKeyRoutes(router, partners, actorOf);
   return router;
+}
+
+function addPartnerKeyRoutes(router: Router, partners: PartnerIntakeUseCases, actorOf: (req: Request) => ActorContext): void {
+  type Params = { id: string; membershipId: string };
+  router.get('/:id/partner-keys', handle(async (req: Request<{ id: string }>, res) => {
+    res.json(await partners.list(actorOf(req), req.params.id));
+  }));
+  router.put('/:id/partners/:membershipId/website-key', handle(async (req: Request<Params>, res) => {
+    const { key, created } = await partners.create(actorOf(req), req.params.id, req.params.membershipId);
+    res.status(created ? 201 : 200).json(key);
+  }));
+  router.post('/:id/partners/:membershipId/website-key/rotate', handle(async (req: Request<Params>, res) => {
+    res.json(await partners.rotate(actorOf(req), req.params.id, req.params.membershipId));
+  }));
+  router.put('/:id/partners/:membershipId/website-key/sites', handle(async (req: Request<Params>, res) => {
+    res.json(await partners.allowSites(actorOf(req), req.params.id, req.params.membershipId, allowSitesSchema.parse(req.body).sites));
+  }));
+  router.delete('/:id/partners/:membershipId/website-key', handle(async (req: Request<Params>, res) => {
+    await partners.remove(actorOf(req), req.params.id, req.params.membershipId);
+    res.status(204).send();
+  }));
 }

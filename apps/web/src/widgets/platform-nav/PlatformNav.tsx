@@ -4,7 +4,6 @@ import { useNavCollapse } from "@/features/nav-collapse/index.js";
 import { t } from "@/shared/config/index.js";
 import { ROUTES } from "@/shared/lib/index.js";
 import {
-  SectionLabel,
   Sidebar,
   SIDEBAR_ICON_CLASS_NAME,
   sidebarLabelClassName,
@@ -38,11 +37,6 @@ export function PlatformNav() {
         </div>
       }
     >
-      {!collapsed && (
-        <div className="hidden md:block">
-          <SectionLabel>{t("nav.sections")}</SectionLabel>
-        </div>
-      )}
       <WarmTooltipGroup>
         <nav className={sidebarNavClassName(collapsed)} aria-label={t("nav.sections")}>
           {collapsed ? <WarmTooltip content={label} side="right">{link}</WarmTooltip> : link}

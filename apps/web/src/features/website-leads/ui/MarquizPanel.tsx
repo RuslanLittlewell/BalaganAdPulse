@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { t } from "@/shared/config/index.js";
-import { Button, Loader } from "@/shared/ui/index.js";
+import { Accordion, AccordionItem, Button, Loader } from "@/shared/ui/index.js";
 import { useWebsiteKey, useWebsiteKeyChange } from "../api/api.js";
+import { PartnerKeys } from "./PartnerKeys.js";
 import { Snippet } from "./Snippet.js";
 
 export interface MarquizPanelProps {
@@ -36,24 +37,31 @@ export function MarquizPanel({ projectId }: MarquizPanelProps) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      {key.isPending ? (
-        <Loader label={t("state.loading")} />
-      ) : key.isError ? (
-        <p role="alert" className="text-sm text-destructive">{t("website.loadFailed")}</p>
-      ) : current ? (
-        <WebhookAddress address={addressOf(current.key)} />
-      ) : (
-        <div className="flex flex-col gap-2">
-          <p className="text-sm">{t("marquiz.noKey")}</p>
-          <div className="flex justify-end">
-            <Button type="button" disabled={change.create.isPending} onClick={() => void create()}>
-              {t("website.create")}
-            </Button>
+    <div className="flex flex-col gap-6">
+      <Accordion defaultOpen={["project"]}>
+        <AccordionItem value="project" title={t("partnerKeys.project")}>
+          <div className="flex flex-col gap-4">
+            {key.isPending ? (
+              <Loader label={t("state.loading")} />
+            ) : key.isError ? (
+              <p role="alert" className="text-sm text-destructive">{t("website.loadFailed")}</p>
+            ) : current ? (
+              <WebhookAddress address={addressOf(current.key)} />
+            ) : (
+              <div className="flex flex-col gap-2">
+                <p className="text-sm">{t("marquiz.noKey")}</p>
+                <div className="flex justify-end">
+                  <Button type="button" disabled={change.create.isPending} onClick={() => void create()}>
+                    {t("website.create")}
+                  </Button>
+                </div>
+              </div>
+            )}
+            {failed ? <p role="alert" className="text-sm text-destructive">{t("website.failed")}</p> : null}
           </div>
-        </div>
-      )}
-      {failed ? <p role="alert" className="text-sm text-destructive">{t("website.failed")}</p> : null}
+        </AccordionItem>
+      </Accordion>
+      <PartnerKeys projectId={projectId} kind="marquiz" />
     </div>
   );
 }

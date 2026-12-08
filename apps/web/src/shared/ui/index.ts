@@ -16,6 +16,7 @@ export * from "./ui/switch.js";
 export * from "./ui/table.js";
 export * from "./ui/tooltip.js";
 
+export * from "./Accordion/Accordion.js";
 export * from "./Alerts/Alerts.js";
 export * from "./Avatar/Avatar.js";
 export * from "./CenteredPanel/CenteredPanel.js";

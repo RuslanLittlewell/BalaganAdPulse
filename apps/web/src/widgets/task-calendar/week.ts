@@ -48,7 +48,7 @@ export function dayAndMonth(iso: string): string {
 }
 
 function monthName(iso: string): string {
-  return dayAndMonth(iso).replace(/^\d+\s/, "");
+  return part(iso, { month: "long" });
 }
 
 export function weekdayName(iso: string): string {

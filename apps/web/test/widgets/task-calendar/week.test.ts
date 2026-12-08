@@ -1,4 +1,4 @@
-import { shiftWeek, startOfWeek, weekDays, weekLabel } from "@/widgets/task-calendar/week.js";
+import { dayNumber, shiftWeek, startOfWeek, weekDays, weekLabel } from "@/widgets/task-calendar/week.js";
 
 describe("the week a day falls in", () => {
   it("starts on Monday", () => {
@@ -55,5 +55,22 @@ describe("naming a week", () => {
 
   it("names a week that crosses a year", () => {
     expect(weekLabel("2026-12-28")).toBe("28 декабря 2026 – 3 января 2027");
+  });
+});
+
+describe("in English", () => {
+  beforeEach(() => { localStorage.setItem("adpulse.language", "en"); });
+  afterEach(() => { localStorage.removeItem("adpulse.language"); });
+
+  it("gives the day of the month for a column header, not the month name", () => {
+    expect(weekDays("2026-12-07").map(dayNumber)).toEqual(["7", "8", "9", "10", "11", "12", "13"]);
+  });
+
+  it("names a week inside one month without repeating the month", () => {
+    expect(weekLabel("2026-12-07")).toBe("7 – December 13 2026");
+  });
+
+  it("names a week that crosses a month", () => {
+    expect(weekLabel("2026-09-28")).toBe("September 28 – October 4 2026");
   });
 });

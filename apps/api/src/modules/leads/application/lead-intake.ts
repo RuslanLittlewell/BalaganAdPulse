@@ -32,7 +32,8 @@ export interface LeadIntakeRepository {
   attribution(context: TransactionContext, projectId: string, source: LeadMetaSource): Promise<{ campaignId: string | null; adId: string | null }>;
   createImported(context: TransactionContext, input: ImportedLeadInput): Promise<void>;
   linkAttribution(context: TransactionContext, projectId: string): Promise<LeadTarget[]>;
-  campaignByTag(context: TransactionContext, projectId: string, tag: string): Promise<string | null>;
+  campaignByTag(context: TransactionContext, projectId: string, tag: string, among?: readonly string[]): Promise<string | null>;
+  partnerCampaignIds(context: TransactionContext, projectId: string, membershipId: string): Promise<string[]>;
   createWebsite(context: TransactionContext, input: WebsiteLeadInput): Promise<void>;
   linkTaggedAds(context: TransactionContext, projectId: string): Promise<void>;
 }
@@ -57,12 +58,14 @@ export function createLeadIntake(d: { intake: LeadIntakeRepository; ids: IdGener
       }
       return { created: claimed.length };
     },
-    async deliverWebsite(context: TransactionContext, target: LeadTarget & { lead: WebsiteLead; submittedAt: Date}): Promise<{ created: boolean }> {
-      const { orgId, projectId, lead } = target;
+    async deliverWebsite(context: TransactionContext, target: LeadTarget & { lead: WebsiteLead; submittedAt: Date; partnerMembershipId?: string }): Promise<{ created: boolean }> {
+      const { orgId, projectId, lead, partnerMembershipId } = target;
       await d.intake.lockBoard(context, orgId, projectId);
       if (!await d.intake.claim(context, orgId, `site:${projectId}:${lead.externalId}`)) return { created: false };
       await d.intake.shiftNew(context, orgId, projectId, 1);
-      const campaignId = lead.utmCampaign ? await d.intake.campaignByTag(context, projectId, lead.utmCampaign) : null;
+      const own = partnerMembershipId ? await d.intake.partnerCampaignIds(context, projectId, partnerMembershipId) : undefined;
+      const tagged = lead.utmCampaign ? await d.intake.campaignByTag(context, projectId, lead.utmCampaign, own) : null;
+      const campaignId = tagged ?? own?.[0] ?? null;
       await d.intake.createWebsite(context, { orgId, projectId, id: d.ids.generate(), lead, submittedAt: target.submittedAt, campaignId });
       await d.intake.linkTaggedAds(context, projectId);
       return { created: true };

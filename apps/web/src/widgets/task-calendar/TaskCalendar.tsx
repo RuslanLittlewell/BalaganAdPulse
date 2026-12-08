@@ -54,7 +54,7 @@ import {
   CALENDAR_START_HOUR,
   HOURS_PER_DAY,
   MINUTES_PER_HOUR,
-  dayAndMonth,
+  dayNumber,
   dayTitle,
   layoutDay,
   minutesFromTop,
@@ -298,7 +298,7 @@ export function TaskCalendar({
                     day === now && "text-primary",
                   )}
                 >
-                  {dayAndMonth(day).replace(/\s.*$/, "")}
+                  {dayNumber(day)}
                 </div>
               </div>
             ))}

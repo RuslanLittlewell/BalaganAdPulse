@@ -72,11 +72,19 @@ export class PrismaLeadIntakeRepository implements LeadIntakeRepository {
     } });
     await tx.metaLead.update({ where: { orgId_externalId: { orgId: input.orgId, externalId: input.externalId } }, data: { leadId: input.id } });
   }
-  async campaignByTag(context: TransactionContext, projectId: string, tag: string) {
+  async partnerCampaignIds(context: TransactionContext, projectId: string, membershipId: string) {
+    const links = await this.tx(context).partnerCampaign.findMany({
+      where: { membershipId, campaign: { projectId } },
+      select: { campaign: { select: { id: true, name: true } } },
+    });
+    return links.map((link) => link.campaign).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)).map((campaign) => campaign.id);
+  }
+  async campaignByTag(context: TransactionContext, projectId: string, tag: string, among?: readonly string[]) {
     const tx = this.tx(context);
-    const byId = await tx.campaign.findFirst({ where: { projectId, externalId: tag.trim() }, select: { id: true } });
+    const scope = among ? { id: { in: [...among] } } : {};
+    const byId = await tx.campaign.findFirst({ where: { projectId, externalId: tag.trim(), ...scope }, select: { id: true } });
     if (byId) return byId.id;
-    const named = await tx.campaign.findMany({ where: { projectId, name: { equals: tag.trim(), mode: 'insensitive' } }, select: { id: true, name: true } });
+    const named = await tx.campaign.findMany({ where: { projectId, ...scope, name: { equals: tag.trim(), mode: 'insensitive' } }, select: { id: true, name: true } });
     const matches = named.filter((campaign) => sameCampaignName(campaign.name, tag));
     return matches.length === 1 ? matches[0].id : null;
   }

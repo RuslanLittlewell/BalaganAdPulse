@@ -14,6 +14,8 @@ import { PrismaLeadNoteRepository } from "#modules/leads/infrastructure/prisma-l
 import { PrismaLeadFieldRepository } from "#modules/leads/infrastructure/prisma-lead-field-repository.js";
 import { PrismaCrmRecordRepository } from "#modules/leads/infrastructure/prisma-crm-record-repository.js";
 import { PrismaLeadIntakeRepository } from "#modules/leads/infrastructure/prisma-lead-intake-repository.js";
+import { PrismaPartnerKeyRepository } from "#modules/leads/infrastructure/prisma-partner-key-repository.js";
+import { createPartnerIntakeUseCases } from "#modules/leads/application/partner-intake-use-cases.js";
 import { PrismaWebsiteKeyRepository } from "#modules/leads/infrastructure/prisma-website-key-repository.js";
 import { PrismaLeadImportRepository } from "#modules/leads/infrastructure/prisma-lead-import-repository.js";
 import { GoogleSheetReader } from "#modules/leads/infrastructure/google-sheet-reader.js";
@@ -68,6 +70,14 @@ export function wireLeads(
     unitOfWork,
     clock,
   });
+  const partnerKeys = createPartnerIntakeUseCases({
+    keys: new PrismaPartnerKeyRepository(prisma, unitOfWork),
+    projects: projectRepository,
+    tokens: new RandomWebsiteKeys(),
+    ids,
+    audit,
+    unitOfWork,
+  });
   const imports = createLeadImportUseCases({
     leads: leadRepository,
     imports: new PrismaLeadImportRepository(prisma, unitOfWork),
@@ -81,7 +91,7 @@ export function wireLeads(
   return {
     leadIntake,
     websiteIntakeRouter: createWebsiteIntakeRouter(website),
-    websiteKeyRouter: createWebsiteKeyRouter(website),
+    websiteKeyRouter: createWebsiteKeyRouter(website, partnerKeys),
     leadRouter: createLeadRouter(leads, files, fields, records, notes),
     leadImportRouter: createLeadImportRouter(imports),
   };

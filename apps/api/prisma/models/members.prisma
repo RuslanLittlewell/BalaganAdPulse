@@ -81,6 +81,7 @@ model Membership {
   invites            Invite[]         @relation("InviteCreator")
   access             ClientAccess[]
   partnerCampaigns   PartnerCampaign[]
+  partnerIntakeKey   PartnerIntakeKey?
   clientAccount      ClientAccount?
   auditEvents        AuditEvent[]
   supportConversation SupportConversation? @relation("SupportConversationMember")
@@ -138,4 +139,16 @@ model ClientAccess {
   @@unique([membershipId, clientId, projectId])
   @@index([clientId])
   @@map("client_access")
+}
+
+model PartnerIntakeKey {
+  id           String     @id @default(uuid())
+  membershipId String     @unique @map("membership_id")
+  membership   Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  key          String     @unique @db.VarChar(64)
+  allowedSites String[]   @default([]) @map("allowed_sites")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  rotatedAt    DateTime?  @map("rotated_at")
+
+  @@map("partner_intake_key")
 }

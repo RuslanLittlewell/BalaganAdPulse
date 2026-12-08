@@ -38,6 +38,22 @@ export class PrismaWebsiteKeyRepository implements WebsiteKeyRepository {
       where: { key, project: { client: { org: { status: 'ACTIVE' } } } },
       select: { projectId: true, allowedSites: true, project: { select: { client: { select: { orgId: true } } } } },
     });
-    return row && { projectId: row.projectId, orgId: row.project.client.orgId, allowedSites: row.allowedSites };
+    if (row) return { projectId: row.projectId, orgId: row.project.client.orgId, allowedSites: row.allowedSites };
+    return this.findLivePartner(key);
+  }
+
+  private async findLivePartner(key: string): Promise<LiveWebsiteKey | null> {
+    const row = await this.prisma.partnerIntakeKey.findFirst({
+      where: { key, membership: { role: 'PARTNER', status: 'ACTIVE', org: { status: 'ACTIVE' }, partnerCampaigns: { some: {} } } },
+      select: {
+        allowedSites: true,
+        membership: { select: { id: true, orgId: true, partnerCampaigns: { select: { campaign: { select: { id: true, projectId: true } } } } } },
+      },
+    });
+    if (!row) return null;
+    const first = row.membership.partnerCampaigns
+      .map((link) => link.campaign)
+      .sort((a, b) => a.projectId.localeCompare(b.projectId) || a.id.localeCompare(b.id))[0];
+    return { projectId: first.projectId, orgId: row.membership.orgId, allowedSites: row.allowedSites, partnerMembershipId: row.membership.id };
   }
 }

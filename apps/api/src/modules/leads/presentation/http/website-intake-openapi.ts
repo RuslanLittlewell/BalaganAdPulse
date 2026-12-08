@@ -95,3 +95,55 @@ export const websiteKeyDoc: RouteDoc = {
     },
   ],
 };
+
+const partnerKeySchema = z.object({
+  membershipId: z.string(),
+  name: z.string(),
+  key: websiteKeySchema.nullable(),
+});
+
+export const partnerKeyDoc: RouteDoc = {
+  tag: 'Partner website keys',
+  tagDescription:
+    "The key a partner of a project uses to send leads from its own site or Marquiz quiz. A lead sent with it names one of the partner's campaigns. The organization's admins and the client's principal manage it.",
+  operations: [
+    {
+      method: 'get',
+      path: '/:id/partner-keys',
+      summary: "List the project's partners with their keys",
+      description: 'A reader who may not manage partners gets 404.',
+      success: { status: 200, description: 'Each partner with its key, or null when it has none', schema: z.array(partnerKeySchema) },
+      errors: [401, 404],
+    },
+    {
+      method: 'put',
+      path: '/:id/partners/:membershipId/website-key',
+      summary: "Create a partner's website key",
+      description: 'An existing key is returned unchanged.',
+      success: { status: 200, description: 'The existing key; 201 when it was created', schema: websiteKeySchema },
+      errors: [401, 404],
+    },
+    {
+      method: 'post',
+      path: '/:id/partners/:membershipId/website-key/rotate',
+      summary: 'Replace the partner key; the old one stops working at once',
+      success: { status: 200, description: 'The new key', schema: websiteKeySchema },
+      errors: [401, 404],
+    },
+    {
+      method: 'put',
+      path: '/:id/partners/:membershipId/website-key/sites',
+      summary: 'Replace the list of sites allowed to use the partner key',
+      body: allowSitesSchema,
+      success: { status: 200, description: 'The key with its new list', schema: websiteKeySchema },
+      errors: [400, 401, 404],
+    },
+    {
+      method: 'delete',
+      path: '/:id/partners/:membershipId/website-key',
+      summary: 'Remove the partner key',
+      success: { status: 204, description: 'The key no longer accepts leads' },
+      errors: [401, 404],
+    },
+  ],
+};

@@ -42,7 +42,7 @@ import { onboardingComponents, onboardingDoc } from "#modules/onboarding/index.j
 import { notificationDoc } from "#modules/notifications/index.js";
 import { telegramDoc } from "#modules/telegram-bot/index.js";
 import { seoAuditDoc, seoConnectionDoc, seoReadDoc } from "#modules/seo/index.js";
-import { websiteIntakeDoc, websiteKeyDoc } from "#modules/leads/presentation/http/website-intake-openapi.js";
+import { partnerKeyDoc, websiteIntakeDoc, websiteKeyDoc } from "#modules/leads/presentation/http/website-intake-openapi.js";
 import { leadImportDoc } from "#modules/leads/presentation/http/lead-import-openapi.js";
 import { shareLinkDoc } from "#modules/share-links/index.js";
 import { createHash } from "node:crypto";
@@ -111,6 +111,7 @@ export function apiDocument(): OpenApiDocument {
     { mount: mountPath("seo"), ...seoAuditDoc },
     { mount: mountPath("share-links"), ...shareLinkDoc },
     { mount: mountPath("website-keys"), ...websiteKeyDoc },
+    { mount: mountPath("website-keys"), ...partnerKeyDoc },
     { mount: mountPath("website-intake"), ...websiteIntakeDoc },
     { mount: mountPath("google-callback"), ...googleCallbackDoc },
     { mount: mountPath("yandex-callback"), ...yandexCallbackDoc },

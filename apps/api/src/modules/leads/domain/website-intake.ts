@@ -15,6 +15,13 @@ export interface LiveWebsiteKey {
   projectId: string;
   orgId: string;
   allowedSites: string[];
+  partnerMembershipId?: string;
+}
+
+export interface PartnerWebsiteKey {
+  membershipId: string;
+  name: string;
+  key: WebsiteKey | null;
 }
 
 export interface UtmTags {

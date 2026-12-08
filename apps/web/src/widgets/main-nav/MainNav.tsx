@@ -17,7 +17,6 @@ import { partnerSeesProjects, useAuth } from "@/features/auth/index.js";
 import { HelpFeedbackDialog } from "@/features/help-feedback/index.js";
 import { useFirstSteps, useFirstStepsDialog } from "@/features/onboarding/index.js";
 import {
-  SectionLabel,
   Sidebar,
   SIDEBAR_ICON_CLASS_NAME,
   sidebarLabelClassName,
@@ -123,11 +122,6 @@ export function MainNav() {
           </div>
         }
       >
-        {!collapsed && (
-          <div className="hidden md:block">
-            <SectionLabel>{t("nav.sections")}</SectionLabel>
-          </div>
-        )}
         <WarmTooltipGroup>
           <nav className={sidebarNavClassName(collapsed)} aria-label={t("nav.sections")}>
             {MODULES.filter(

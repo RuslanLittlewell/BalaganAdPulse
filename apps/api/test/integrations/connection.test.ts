@@ -171,31 +171,45 @@ it("switches a connection's lead import off and on", async () => {
   expect(on.body.leadsEnabled).toBe(true);
   expect((await prisma.projectIntegration.findUniqueOrThrow({ where: { id: created.id } })).leadsQueuedAt).not.toBeNull();
 });
-it("renames a connection, trims the name, and clears it with an empty one", async () => {
-  const { body: created } = await connect({ accountId: "123", token });
-  expect(created.name).toBeNull();
+const source = (provider = "META", accountId = "123") => `/api/projects/${projectId}/source-names/${provider}/${accountId}`;
+const names = (headers = auth) => request(app).get(`/api/projects/${projectId}/source-names`).set(headers);
+it("names an account, trims the name, clears it, and writes both to the history", async () => {
+  await connect({ accountId: "123", token });
 
-  const named = await request(app).patch(one(created.id)).set(auth).send({ name: "  Арена Авто  " });
-  expect(named.status).toBe(200);
-  expect(named.body).toMatchObject({ name: "Арена Авто" });
-  expect((await request(app).get(list()).set(auth)).body[0].name).toBe("Арена Авто");
-
-  const cleared = await request(app).patch(one(created.id)).set(auth).send({ name: "" });
-  expect(cleared.body.name).toBeNull();
+  expect((await request(app).put(source()).set(auth).send({ name: "  Арена Авто  " })).status).toBe(204);
+  expect((await names()).body).toEqual([{ provider: "META", accountId: "123", name: "Арена Авто" }]);
+  expect((await request(app).put(source()).set(auth).send({ name: "" })).status).toBe(204);
+  expect((await names()).body).toEqual([]);
 
   const summaries = (await prisma.auditEvent.findMany({ orderBy: { createdAt: "asc" } })).map((event) => event.summary);
   expect(summaries).toContain("Renamed advertising account “Meta · 123” to “Арена Авто”");
   expect(summaries).toContain("Renamed advertising account “Арена Авто” to “Meta · 123”");
 });
-it("refuses a name past 60 characters, an empty change, and a rename by a guest", async () => {
+it("keeps the name of an account after it is disconnected and names one that was never connected", async () => {
   const { body: created } = await connect({ accountId: "123", token });
+  await request(app).put(source()).set(auth).send({ name: "Старый" });
+
+  await request(app).delete(one(created.id)).set(auth);
+  expect((await request(app).put(source("GOOGLE", "999")).set(auth).send({ name: "Чужой" })).status).toBe(204);
+
+  expect((await names()).body).toEqual(expect.arrayContaining([
+    { provider: "META", accountId: "123", name: "Старый" },
+    { provider: "GOOGLE", accountId: "999", name: "Чужой" },
+  ]));
+});
+it("lists names to a guest who reaches the project, but refuses a guest the rename", async () => {
+  await connect({ accountId: "123", token });
+  await request(app).put(source()).set(auth).send({ name: "Арена Авто" });
   const guest = await signInAs("Guest", { role: "GUEST" });
   await grantAccess(guest.membership!.id, clientId);
 
-  expect((await request(app).patch(one(created.id)).set(auth).send({ name: "я".repeat(61) })).status).toBe(400);
-  expect((await request(app).patch(one(created.id)).set(auth).send({})).status).toBe(400);
-  expect((await request(app).patch(one(created.id)).set(guest.auth).send({ name: "x" })).status).toBe(403);
-  expect((await prisma.projectIntegration.findUniqueOrThrow({ where: { id: created.id } })).name).toBeNull();
+  expect((await names(guest.auth)).body).toHaveLength(1);
+  expect((await request(app).put(source()).set(guest.auth).send({ name: "x" })).status).toBe(403);
+});
+it("refuses a name past 60 characters and an unknown provider", async () => {
+  expect((await request(app).put(source()).set(auth).send({ name: "я".repeat(61) })).status).toBe(400);
+  expect((await request(app).put(source("TIKTOK")).set(auth).send({ name: "x" })).status).toBe(400);
+  expect(await prisma.projectSourceName.count()).toBe(0);
 });
 it("adds a connection with lead import on when asked, and off otherwise", async () => {
   const on = await request(app).post(`${list()}/meta`).set(auth).send({ accountId: "123", token, leadsEnabled: true });

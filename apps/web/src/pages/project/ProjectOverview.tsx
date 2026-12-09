@@ -2,9 +2,13 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   MetaIntegration,
-  RenameIntegrationDialog,
+  RenameSourceDialog,
+  isNamedProvider,
   useIntegrations,
-  type RenamedIntegration,
+  useSourceNames,
+  type DisconnectedSource,
+  type ReconnectRequest,
+  type RenamedSource,
 } from "@/features/meta-integration/index.js";
 import { AddChip, EmptyState, Skeleton, Switch, Tabs, useAlerts } from "@/shared/ui/index.js";
 import { t } from "@/shared/config/index.js";
@@ -98,7 +102,8 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
   const rememberSource = useSourceMemory((state) => state.rememberSource);
   const [runningOnly, setRunningOnly] = useState(true);
   const [highlighted, setHighlighted] = useState<string | null>(null);
-  const [renaming, setRenaming] = useState<RenamedIntegration | null>(null);
+  const [renaming, setRenaming] = useState<RenamedSource | null>(null);
+  const [reconnecting, setReconnecting] = useState<ReconnectRequest | null>(null);
   useEffect(() => {
     setRunningOnly(true);
   }, [projectId]);
@@ -111,19 +116,19 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
     (member) => member.userId === user?.id && member.status === "ACTIVE",
   );
 
-  const sources = new Map<string, { label: string; account: KpiAccount; hint?: string; integrationId?: string; name?: string }>();
-  const addSource = (account: KpiAccount, label: string, named?: { integrationId: string; name: string | null }) => {
+  const sourceNames = useSourceNames(project.id);
+  const customNames = new Map((sourceNames.data ?? []).map((entry) => [sourceKey(entry.provider, entry.accountId), entry.name]));
+  const sources = new Map<string, { label: string; account: KpiAccount; hint?: string; name?: string }>();
+  const addSource = (account: KpiAccount, label: string) => {
     const key = sourceKey(account.channel, account.accountId);
     if (sources.has(key)) return;
-    sources.set(key, named?.name
-      ? { label: named.name, hint: label, account, integrationId: named.integrationId, name: named.name }
-      : { label, account, ...(named ? { integrationId: named.integrationId } : {}) });
+    const name = customNames.get(key);
+    sources.set(key, name ? { label: name, hint: label, account, name } : { label, account });
   };
   for (const connection of integrations.data ?? []) {
     addSource(
       { channel: connection.provider, accountId: connection.accountId },
       `${t(`integrations.provider.${connection.provider}`)} · ${connection.accountId}`,
-      { integrationId: connection.id, name: connection.name },
     );
   }
   const all = campaigns.data ?? [];
@@ -208,23 +213,44 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
       : resultTypeColumns(offeredTypes),
   };
 
+  const disconnectedSources: DisconnectedSource[] = managesIntegrations && !previewing && integrations.isSuccess
+    ? [...sources.values()]
+      .filter(({ account }) => isNamedProvider(account.channel)
+        && !integrations.data.some((connection) => connection.provider === account.channel && connection.accountId === account.accountId))
+      .map(({ account, label, name, hint }) => ({
+        provider: account.channel,
+        accountId: account.accountId,
+        label: name ?? hint ?? label,
+      }))
+    : [];
+
   const sourceTabs = tabKeys.length > 0 ? (
     <Tabs
       items={[
-        ...[...sources].map(([id, { label, hint, integrationId, name }]) => ({
-          id,
-          label,
-          hint,
-          onEdit: managesIntegrations && !previewing && integrationId
-            ? () => setRenaming({ id: integrationId, name: name ?? null, original: hint ?? label })
-            : undefined,
-        })),
+        ...[...sources].map(([id, { label, hint, name, account }]) => {
+          const manages = managesIntegrations && !previewing && isNamedProvider(account.channel);
+          const disconnected = manages && integrations.isSuccess
+            && !integrations.data.some((connection) => connection.provider === account.channel && connection.accountId === account.accountId);
+          return {
+            id,
+            label,
+            hint,
+            note: disconnected ? t("source.disconnected") : undefined,
+            onEdit: manages
+              ? () => setRenaming({ provider: account.channel, accountId: account.accountId, name: name ?? null, original: hint ?? label })
+              : undefined,
+            onReconnect: manages
+              ? () => setReconnecting({ provider: account.channel, accountId: account.accountId })
+              : undefined,
+          };
+        }),
         ...sites.map((entry) => ({ id: entry.key, label: entry.label })),
       ]}
       activeId={chosen}
       onSelect={(id) => rememberSource(project.id, id)}
       ariaLabel={t("campaigns.sources")}
       editLabel={t("project.edit")}
+      reconnectLabel={t("source.reconnect")}
       className="w-fit"
     />
   ) : null;
@@ -232,9 +258,15 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
   return (
     <>
           {renaming ? (
-            <RenameIntegrationDialog projectId={project.id} integration={renaming} onClose={() => setRenaming(null)} />
+            <RenameSourceDialog projectId={project.id} source={renaming} onClose={() => setRenaming(null)} />
           ) : null}
-          {previewing || !managesIntegrations ? null : <MetaIntegration key={project.id} projectId={project.id} />}
+          {previewing || !managesIntegrations ? null : <MetaIntegration
+              key={project.id}
+              projectId={project.id}
+              reconnect={reconnecting}
+              disconnected={disconnectedSources}
+              onReconnectHandled={() => setReconnecting(null)}
+            />}
 
           <div className={cn("flex flex-wrap items-center justify-between gap-2", !previewing && "border-t pt-2")}>
             <div className="flex flex-wrap items-center gap-4">

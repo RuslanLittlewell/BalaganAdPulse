@@ -152,30 +152,26 @@ export function createIntegrationUseCases(d: IntegrationDependencies) {
       });
     },
 
-    update: async (
+    sourceNames: async (actor: ActorContext, projectId: string) => {
+      if (!(await d.projects.findReachable(actor, projectId))) throw new AppError("not-found", "Project not found");
+      return d.repository.sourceNames(projectId);
+    },
+
+    renameSource: async (
       actor: ActorContext,
       projectId: string,
-      id: string,
-      change: { leadsEnabled?: boolean; name?: string | null },
+      provider: string,
+      accountId: string,
+      name: string | null,
     ) => {
-      const { project, found } = await connection(actor, projectId, id);
-      if (change.leadsEnabled !== undefined) {
-        if (found.provider !== "META")
-          throw new AppError("validation", "Lead import is available for Meta only");
-        await d.repository.setLeadsEnabled(id, change.leadsEnabled, d.clock.now());
-      }
-      if (change.name !== undefined) {
-        const label = (name: string | null) => name ?? `${PROVIDER_LABEL[found.provider] ?? found.provider} · ${found.accountId}`;
-        await d.unitOfWork.run(async (context) => {
-          await d.repository.rename(context, id, change.name ?? null);
-          await audited(
-            actor,
-            project,
-            `Renamed advertising account “${label(found.name)}” to “${label(change.name ?? null)}”`,
-          )(context);
-        });
-      }
-      return presentRead(projectId, id);
+      const project = await reach(actor, projectId);
+      const names = await d.repository.sourceNames(projectId);
+      const label = (value: string | null) => value ?? `${PROVIDER_LABEL[provider] ?? provider} · ${accountId}`;
+      const previous = names.find((entry) => entry.provider === provider && entry.accountId === accountId)?.name ?? null;
+      await d.unitOfWork.run(async (context) => {
+        await d.repository.setSourceName(context, projectId, provider, accountId, name);
+        await audited(actor, project, `Renamed advertising account “${label(previous)}” to “${label(name)}”`)(context);
+      });
     },
 
     setLeadsEnabled: async (

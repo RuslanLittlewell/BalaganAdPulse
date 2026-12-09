@@ -52,6 +52,22 @@ export class PrismaTelegramLinks implements TelegramLinks {
     return count > 0;
   }
 
+  async supportUntil(chatId: number): Promise<Date | null> {
+    const link = await this.prisma.telegramLink.findUnique({ where: { chatId: BigInt(chatId) }, select: { supportUntil: true } });
+    return link?.supportUntil ?? null;
+  }
+
+  async setSupportUntil(chatId: number, until: Date | null): Promise<void> {
+    await this.prisma.telegramLink.updateMany({ where: { chatId: BigInt(chatId) }, data: { supportUntil: until } });
+  }
+
+  async supportChatOf(membershipId: string, now: Date): Promise<number | null> {
+    const link = await this.prisma.telegramLink.findFirst({
+      where: { membershipId, supportUntil: { gt: now } }, select: { chatId: true },
+    });
+    return link ? Number(link.chatId) : null;
+  }
+
   async memberOf(chatId: number): Promise<string | null> {
     const link = await this.prisma.telegramLink.findUnique({
       where: { chatId: BigInt(chatId) }, select: { membershipId: true },

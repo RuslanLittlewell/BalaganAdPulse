@@ -5,12 +5,16 @@ export { createSummaryUseCases } from "./application/summary-use-cases.js";
 export type {
   DashboardSummary, KpiLine, LaggingProject, ProjectPage, ProjectSummary, SummaryOutcome, SummaryUseCases,
 } from "./application/summary-use-cases.js";
+export { FileBotMedia } from "./infrastructure/file-bot-media.js";
+export { createTelegramSupportUseCases, SUPPORT_CONVERSATION_MS } from "./application/support-use-cases.js";
+export type { SupportDesk, SupportDeskHolder, SupportOutcome, SupportSendResult, TelegramSupportUseCases } from "./application/support-use-cases.js";
 export { createTelegramNotificationRelay } from "./application/notification-relay.js";
 export type { TelegramNotificationRelay, TelegramNotificationRelayDependencies } from "./application/notification-relay.js";
 export type { CancelOutcome, ConfirmOutcome, DraftOutcome, TaskDraftUseCases, Voice } from "./application/draft-use-cases.js";
 export { ServiceBusyError } from "./application/ports.js";
 export type {
   BotIdentity,
+  BotMedia,
   LinkTokens,
   ReadingContext,
   SpeechToText,
@@ -30,7 +34,7 @@ export type {
   TelegramMembers,
   VoiceFiles,
 } from "./application/ports.js";
-export type { BotApi, BotButton, BotCallback, BotChat, BotCommand, BotMessage, BotReply, BotUpdate } from "./application/bot-api.js";
+export type { BotApi, BotButton, BotMediaFile, BotCallback, BotChat, BotCommand, BotMessage, BotReply, BotUpdate } from "./application/bot-api.js";
 export {
   DRAFT_TTL_MS,
   MAX_VOICE_SECONDS,

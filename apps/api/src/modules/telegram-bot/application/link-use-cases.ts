@@ -1,3 +1,4 @@
+import type { Role } from "@adpulse/access-policy";
 import { AppError } from "#shared/domain/index.js";
 import type { ActorContext } from "#shared/application/index.js";
 import { LINK_TOKEN_TTL_MS, linkUrl, mayUseBot } from "../domain/link.js";
@@ -54,9 +55,12 @@ export function createTelegramLinkUseCases(d: TelegramLinkDependencies) {
       await d.links.unlink(actor.membershipId);
     },
 
-    async redeem(token: string, chat: TelegramChat): Promise<boolean> {
-      if (token.length === 0) return false;
-      return (await d.links.redeem(d.tokens.hash(token), d.clock.now(), chat)) !== null;
+    async redeem(token: string, chat: TelegramChat): Promise<{ readonly role: Role } | null> {
+      if (token.length === 0) return null;
+      const membershipId = await d.links.redeem(d.tokens.hash(token), d.clock.now(), chat);
+      if (membershipId === null) return null;
+      const membership = await d.members.describe(membershipId);
+      return membership ? { role: membership.role } : null;
     },
 
     async isLinked(chatId: number): Promise<boolean> {

@@ -26,5 +26,13 @@ export function createOnboardingRouter(useCases: OnboardingUseCases): Router {
     await useCases.hide(actorOf(req));
     res.status(204).send();
   }));
+  router.post("/steps/:step/skip", handle(async (req, res) => {
+    await useCases.skip(actorOf(req), String(req.params.step));
+    res.status(204).send();
+  }));
+  router.post("/steps/:step/open", handle(async (req, res) => {
+    await useCases.open(actorOf(req), String(req.params.step));
+    res.status(204).send();
+  }));
   return router;
 }

@@ -4,8 +4,9 @@ export const ONBOARDING_STEPS = ["client", "project", "adAccount", "team", "kpi"
 export type OnboardingStepKey = (typeof ONBOARDING_STEPS)[number];
 
 const STEPS_BY_ROLE: Readonly<Partial<Record<Role, readonly OnboardingStepKey[]>>> = {
-  ADMIN: ["client", "project", "adAccount", "team", "kpi", "telegram"],
-  MANAGER: ["profile", "telegram"],
+  ADMIN: ["telegram", "client", "project", "adAccount", "team", "kpi"],
+  MANAGER: ["telegram", "profile"],
+  CLIENT_ADMIN: ["telegram", "team"],
 };
 
 export interface StepFacts {
@@ -21,17 +22,16 @@ export interface StepFacts {
 
 export interface StepContext {
   readonly role: Role;
-  readonly userLimit: number | null;
   readonly telegramOffered: boolean;
 }
 
 export interface OnboardingStep {
   readonly key: OnboardingStepKey;
   readonly done: boolean;
+  readonly skipped: boolean;
 }
 
 function applies(step: OnboardingStepKey, context: StepContext): boolean {
-  if (step === "team") return context.userLimit !== 1;
   if (step === "telegram") return context.telegramOffered;
   return true;
 }
@@ -52,10 +52,21 @@ export function stepsFor(context: StepContext): OnboardingStepKey[] {
   return (STEPS_BY_ROLE[context.role] ?? []).filter((step) => applies(step, context));
 }
 
-export function onboardingSteps(context: StepContext, facts: StepFacts): OnboardingStep[] {
-  return stepsFor(context).map((key) => ({ key, done: isDone(key, facts) }));
+export function onboardingSteps(
+  context: StepContext,
+  facts: StepFacts,
+  skipped: ReadonlySet<string> = new Set(),
+): OnboardingStep[] {
+  return stepsFor(context).map((key) => {
+    const done = isDone(key, facts);
+    return { key, done, skipped: !done && skipped.has(key) };
+  });
 }
 
-export function organizationSteps(context: Omit<StepContext, "role">, facts: StepFacts): OnboardingStep[] {
-  return onboardingSteps({ ...context, role: "ADMIN" }, facts);
+export function organizationSteps(
+  context: Omit<StepContext, "role">,
+  facts: StepFacts,
+  skipped: ReadonlySet<string> = new Set(),
+): OnboardingStep[] {
+  return onboardingSteps({ ...context, role: "ADMIN" }, facts, skipped);
 }

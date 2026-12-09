@@ -1,6 +1,5 @@
 import {
   DEFAULT_TARIFF,
-  TARIFF_PLANS,
   enabledModules,
   tariffModules,
   trialEndsAtFrom,
@@ -48,9 +47,15 @@ export function createPlatformUseCases(dependencies: PlatformDependencies) {
       createdAt: record.createdAt,
       onboarding: {
         steps: organizationSteps(
-          { userLimit: TARIFF_PLANS[record.tariff].limits.users, telegramOffered: dependencies.telegramOffered },
+          { telegramOffered: dependencies.telegramOffered },
           record.onboardingFacts,
-        ),
+          record.skippedSteps,
+        ).map((step) => ({
+          ...step,
+          opened: record.stepTrails.get(step.key)?.opened ?? false,
+          remindedAt: record.stepTrails.get(step.key)?.remindedAt ?? null,
+          reminders: record.stepTrails.get(step.key)?.reminders ?? 0,
+        })),
       },
       lastActiveAt,
       firstAdmin: invitation && state
@@ -61,6 +66,12 @@ export function createPlatformUseCases(dependencies: PlatformDependencies) {
           }
         : null,
     };
+  };
+
+  const membersOf = async (id: string) => {
+    const record = await dependencies.organizations.findById(id, dependencies.clock.now());
+    if (!record) throw new AppError("not-found", "Organization not found");
+    return dependencies.organizations.membersOf(id);
   };
 
   const existing = async (id: string) => {
@@ -87,6 +98,8 @@ export function createPlatformUseCases(dependencies: PlatformDependencies) {
 
     openTrialOrganization: (context: TransactionContext, name: string): Promise<string> =>
       open(context, name, "TRIAL"),
+
+    members: membersOf,
 
     list: async () => (await dependencies.organizations.list(dependencies.clock.now())).map(view),
 

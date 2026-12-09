@@ -25,7 +25,15 @@ export interface OrganizationRecord {
   readonly createdAt: Date;
   readonly firstAdminInvitation: FirstAdminInvitation | null;
   readonly onboardingFacts: StepFacts;
+  readonly skippedSteps: ReadonlySet<string>;
+  readonly stepTrails: ReadonlyMap<string, StepTrail>;
   readonly lastActiveAt: Date | null;
+}
+
+export interface StepTrail {
+  readonly opened: boolean;
+  readonly remindedAt: Date | null;
+  readonly reminders: number;
 }
 
 export function firstAdminState(invitation: FirstAdminInvitation, now: Date): FirstAdminState | null {

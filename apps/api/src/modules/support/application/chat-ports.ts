@@ -108,4 +108,5 @@ export interface ChatDependencies {
   readonly notices: SupportNotices;
   readonly mailbox: UnansweredMailbox;
   readonly clock: Clock;
+  readonly telegram?: { relay(membershipId: string, text: string): Promise<void> };
 }

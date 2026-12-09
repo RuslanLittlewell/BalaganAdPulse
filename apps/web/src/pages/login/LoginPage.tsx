@@ -2,7 +2,7 @@ import { useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { CenteredPanel } from "@/shared/ui/index.js";
+import { BalaganSignature, CenteredPanel } from "@/shared/ui/index.js";
 import { TextField } from "@/shared/ui/index.js";
 import { Button } from "@/shared/ui/index.js";
 import { useAlerts } from "@/shared/ui/index.js";
@@ -10,7 +10,6 @@ import { isEmail } from "@/shared/lib/index.js";
 import { ApiError } from "@/shared/lib/index.js";
 import { t } from "@/shared/config/index.js";
 import { TwoFactorStep, lockMessage, useAuth } from "@/features/auth/index.js";
-import { BalaganSignature } from "./BalaganSignature.js";
 
 export function LoginPage() {
   const { login } = useAuth();

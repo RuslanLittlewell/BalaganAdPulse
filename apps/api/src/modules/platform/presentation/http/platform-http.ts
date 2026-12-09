@@ -34,6 +34,9 @@ export function createPlatformRouter(useCases: PlatformUseCases): Router {
   router.get("/organizations", handle(async (_req, res) => {
     res.json(await useCases.list());
   }));
+  router.get("/organizations/:id/members", handle(async (req: Request<{ id: string }>, res) => {
+    res.json(await useCases.members(organizationId(req)));
+  }));
   router.post("/organizations", handle(async (req, res) => {
     const input = createOrganizationSchema.parse(req.body);
     res.status(201).json(await useCases.create(input));

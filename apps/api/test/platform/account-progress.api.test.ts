@@ -21,7 +21,7 @@ async function listed() {
   const res = await request(app).get(ORGANIZATIONS).set(auth).expect(200);
   return res.body as {
     id: string;
-    onboarding: { steps: { key: string; done: boolean }[] };
+    onboarding: { steps: { key: string; done: boolean; skipped: boolean }[] };
     lastActiveAt: string | null;
   }[];
 }
@@ -69,14 +69,51 @@ describe("the onboarding tracker in the organization list", () => {
     expect(doneKeys(await ofCurrent())).toEqual(["team"]);
   });
 
-  it("leaves the team step out on a single-user tariff", async () => {
+  it("keeps the team step on a single-user tariff", async () => {
     await signInAs("Admin", { role: "ADMIN" });
     await prisma.organization.update({ where: { id: (await currentOrg()).id }, data: { tariff: "SOLO" } });
 
     const keys = (await ofCurrent()).onboarding.steps.map((step) => step.key);
 
-    expect(keys).not.toContain("team");
-    expect(keys).toHaveLength(4);
+    expect(keys).toContain("team");
+    expect(keys).toHaveLength(5);
+  });
+
+  describe("skipped steps", () => {
+    const skippedKeys = async () => (await ofCurrent()).onboarding.steps.filter((step) => step.skipped).map((step) => step.key);
+
+    it("marks a step an administrator skipped and still counts it as not done", async () => {
+      const { membership } = await signInAs("Admin", { role: "ADMIN" });
+      await prisma.onboardingSkip.create({ data: { membershipId: membership!.id, step: "kpi" } });
+
+      expect(await skippedKeys()).toEqual(["kpi"]);
+      expect(doneKeys(await ofCurrent())).not.toContain("kpi");
+    });
+
+    it("marks a step when any one of two administrators skipped it", async () => {
+      const first = await signInAs("Admin", { role: "ADMIN" });
+      await signInAs("Second admin", { role: "ADMIN" });
+      await prisma.onboardingSkip.create({ data: { membershipId: first.membership!.id, step: "project" } });
+
+      expect(await skippedKeys()).toEqual(["project"]);
+    });
+
+    it("ignores a skip by a manager", async () => {
+      await signInAs("Admin", { role: "ADMIN" });
+      const manager = await signInAs("Manager", { role: "MANAGER" });
+      await prisma.onboardingSkip.create({ data: { membershipId: manager.membership!.id, step: "kpi" } });
+
+      expect(await skippedKeys()).toEqual([]);
+    });
+
+    it("clears the mark once the step is done", async () => {
+      const { membership, user } = await signInAs("Admin", { role: "ADMIN" });
+      await prisma.onboardingSkip.create({ data: { membershipId: membership!.id, step: "project" } });
+      await seedProject(user.id, "Acme");
+
+      expect(await skippedKeys()).toEqual([]);
+      expect(doneKeys(await ofCurrent())).toContain("project");
+    });
   });
 
   it("leaves the Telegram step out while the bot is not configured", async () => {

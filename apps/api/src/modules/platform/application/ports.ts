@@ -17,7 +17,19 @@ export interface OrganizationChange {
   readonly status?: OrganizationStatus;
 }
 
+export interface OrganizationMember {
+  readonly membershipId: string;
+  readonly name: string;
+  readonly email: string | null;
+  readonly login: string | null;
+  readonly role: string;
+  readonly status: string;
+  readonly telegramLinked: boolean;
+  readonly lastActiveAt: Date | null;
+}
+
 export interface OrganizationRegistry {
+  membersOf(id: string): Promise<OrganizationMember[]>;
   list(now: Date): Promise<OrganizationRecord[]>;
   findById(id: string, now: Date): Promise<OrganizationRecord | null>;
   slugsStartingWith(base: string): Promise<string[]>;

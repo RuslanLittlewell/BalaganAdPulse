@@ -10,6 +10,7 @@ import {
   type BotUpdate,
   type DashboardSummary,
   type SummaryUseCases,
+  type TelegramSupportUseCases,
   type TaskDraft,
   type TaskDraftUseCases,
 } from "../../src/modules/telegram-bot/index.js";
@@ -59,6 +60,8 @@ let api: {
   setCommands: ReturnType<typeof vi.fn>;
 };
 let links: { redeem: ReturnType<typeof vi.fn>; isLinked: ReturnType<typeof vi.fn> };
+let support: { [K in keyof TelegramSupportUseCases]: ReturnType<typeof vi.fn> };
+let media: { load: ReturnType<typeof vi.fn> };
 let drafts: { [K in keyof TaskDraftUseCases]: ReturnType<typeof vi.fn> };
 let summaries: { [K in keyof SummaryUseCases]: ReturnType<typeof vi.fn> };
 let bot: ReturnType<typeof createTelegramBot>;
@@ -72,7 +75,15 @@ beforeEach(() => {
     showTyping: vi.fn(async () => undefined),
     setCommands: vi.fn(async () => undefined),
   };
-  links = { redeem: vi.fn(async () => true), isLinked: vi.fn(async () => true) };
+  links = { redeem: vi.fn(async () => ({ role: "MANAGER" })), isLinked: vi.fn(async () => true) };
+  support = {
+    active: vi.fn(async () => false),
+    begin: vi.fn(async () => ({ kind: "started" })),
+    message: vi.fn(async () => ({ kind: "sent" })),
+    leave: vi.fn(async () => undefined),
+    relay: vi.fn(async () => undefined),
+  };
+  media = { load: vi.fn(async () => new Uint8Array([1, 2, 3])) };
   drafts = {
     fromVoice: vi.fn(async () => ({ kind: "drafted", id: "d1", draft, heard: "Отчёт для клиента" })),
     fromText: vi.fn(async () => ({ kind: "drafted", id: "d1", draft, heard: null })),
@@ -91,6 +102,8 @@ beforeEach(() => {
     drafts: drafts as unknown as TaskDraftUseCases,
     summaries: summaries as unknown as SummaryUseCases,
     appUrl: "https://adpulse.example",
+    support: support as unknown as TelegramSupportUseCases,
+    media,
   });
 });
 
@@ -105,7 +118,7 @@ describe("starting the bot", () => {
   });
 
   it("asks for a new link when the token is spent", async () => {
-    links.redeem.mockResolvedValueOnce(false);
+    links.redeem.mockResolvedValueOnce(null);
 
     await bot.handle(message({ text: "/start old" }));
 
@@ -129,6 +142,73 @@ describe("starting the bot", () => {
     expect(links.redeem).not.toHaveBeenCalled();
     expect(drafts.create).not.toHaveBeenCalled();
     expect(api.sendMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe("onboarding an administrator", () => {
+  it("greets an administrator and asks who sets the service up", async () => {
+    links.redeem.mockResolvedValueOnce({ role: "ADMIN" });
+
+    await bot.handle(message({ text: "/start abc" }));
+
+    expect(sentHtml()).toEqual([BOT_COPY.onboarding.greeting, BOT_COPY.onboarding.question]);
+    expect(api.sendMessage.mock.calls[1][1].buttons).toEqual([
+      [{ text: BOT_COPY.onboarding.self, data: "onboard:self" }],
+      [{ text: BOT_COPY.onboarding.other, data: "onboard:other" }],
+    ]);
+  });
+
+  it("answers the person who sets up with a photo", async () => {
+    await bot.handle(press("onboard:self"));
+
+    expect(api.sendMessage).toHaveBeenCalledWith(CHAT, {
+      html: BOT_COPY.onboarding.selfAnswer,
+      media: { kind: "photo", name: BOT_COPY.onboarding.selfMedia, bytes: new Uint8Array([1, 2, 3]) },
+    });
+  });
+
+  it("answers the delegation with a video, and with text alone when the file is missing", async () => {
+    await bot.handle(press("onboard:other"));
+    media.load.mockResolvedValueOnce(null);
+    await bot.handle(press("onboard:other"));
+
+    expect(api.sendMessage.mock.calls[0][1].media.kind).toBe("video");
+    expect(api.sendMessage.mock.calls[1][1]).toEqual({ html: BOT_COPY.onboarding.otherAnswer });
+  });
+});
+
+describe("tasks and support in the menu", () => {
+  it("points to the tasks page and leaves support on Задачи", async () => {
+    await bot.handle(message({ text: BOT_COPY.tasks.button }));
+
+    expect(support.leave).toHaveBeenCalledWith(CHAT);
+    expect(sentHtml()[0]).toContain("https://adpulse.example/tasks");
+  });
+
+  it("opens a support conversation on Помощь", async () => {
+    await bot.handle(message({ text: BOT_COPY.support.button }));
+
+    expect(support.begin).toHaveBeenCalledWith(CHAT);
+    expect(sentHtml()).toEqual([BOT_COPY.support.started]);
+  });
+
+  it("sends text to support while the conversation is open, instead of drafting a task", async () => {
+    support.active.mockResolvedValue(true);
+
+    await bot.handle(message({ text: "Не подключается кабинет" }));
+
+    expect(support.message).toHaveBeenCalledWith(CHAT, "Не подключается кабинет");
+    expect(drafts.fromText).not.toHaveBeenCalled();
+    expect(sentHtml()).toEqual([BOT_COPY.support.sent]);
+  });
+
+  it("asks for text when a voice message arrives during support", async () => {
+    support.active.mockResolvedValue(true);
+
+    await bot.handle(message({ voice: { fileId: "f", duration: 3 } }));
+
+    expect(sentHtml()).toEqual([BOT_COPY.support.voice]);
+    expect(drafts.fromVoice).not.toHaveBeenCalled();
   });
 });
 
@@ -259,7 +339,7 @@ describe("the draft's buttons", () => {
 });
 
 describe("the menu", () => {
-  const MENU = [BOT_COPY.summary.button];
+  const MENU = [BOT_COPY.tasks.button, BOT_COPY.summary.button, BOT_COPY.support.button];
 
   it("puts the summary button under the field when the chat is linked", async () => {
     await bot.handle(message({ text: "/start abc" }));

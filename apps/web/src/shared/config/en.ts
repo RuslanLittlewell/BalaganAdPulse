@@ -188,6 +188,7 @@ export const en = {
   "source.title": "Sources",
   "source.add": "Source",
   "source.reconnect": "Reconnect",
+  "source.disconnected": "disconnected",
   "source.status.GREEN": "data is fresh",
   "source.status.YELLOW": "data may be out of date",
   "source.status.RED": "action needed",

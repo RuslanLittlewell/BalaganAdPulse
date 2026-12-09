@@ -133,8 +133,18 @@ export class PrismaIntegrationRepository implements IntegrationRepository {
       data: { leadsQueuedAt: now },
     });
   }
-  async rename(context: TransactionContext, id: string, name: string | null) {
-    await this.unitOfWork.clientFor(context).projectIntegration.update({ where: { id }, data: { name } });
+  async sourceNames(projectId: string) {
+    const rows = await this.prisma.projectSourceName.findMany({
+      where: { projectId },
+      select: { provider: true, accountId: true, name: true },
+    });
+    return rows;
+  }
+  async setSourceName(context: TransactionContext, projectId: string, provider: string, accountId: string, name: string | null) {
+    const client = this.unitOfWork.clientFor(context).projectSourceName;
+    const key = { projectId, provider, accountId };
+    if (name === null) await client.deleteMany({ where: key });
+    else await client.upsert({ where: { projectId_provider_accountId: key }, create: { ...key, name }, update: { name, updatedAt: new Date() } });
   }
   async setLeadsEnabled(id: string, enabled: boolean, now: Date) {
     await this.prisma.projectIntegration.update({

@@ -4,7 +4,6 @@ export const metadata = z
   .object({
     id: z.uuid(),
     provider: z.enum(["META", "GOOGLE", "YANDEX"]),
-    name: z.string().nullable(),
     accountId: z.string(),
     currency: z.string(),
     timezone: z.string(),
@@ -47,6 +46,27 @@ export const integrationDoc: RouteDoc = {
       errors: [401, 403, 404],
     },
     {
+      method: "get",
+      path: "/:id/source-names",
+      summary: "List the names given to the project's ad accounts",
+      description: "Open to everyone who reaches the project. A name belongs to a provider and account number and outlives the connection.",
+      success: {
+        status: 200,
+        description: "The names",
+        schema: z.array(z.object({ provider: z.enum(["META", "GOOGLE", "YANDEX"]), accountId: z.string(), name: z.string() })),
+      },
+      errors: [401, 404],
+    },
+    {
+      method: "put",
+      path: "/:id/source-names/:provider/:accountId",
+      summary: "Name an ad account of the project, connected or not",
+      description: "A name is at most 60 characters; an empty name or null removes it. Needs the right to update integrations. The change is written to the project's history.",
+      body: z.object({ name: z.string().max(60).nullable() }),
+      success: { status: 204, description: "Saved" },
+      errors: [400, 401, 403, 404],
+    },
+    {
       method: "post",
       path: "/:id/integrations/meta",
       summary: "Verify and add a Meta connection; queue its initial import",
@@ -73,9 +93,8 @@ export const integrationDoc: RouteDoc = {
     {
       method: "patch",
       path: "/:id/integrations/:integrationId",
-      summary: "Switch a connection's lead import on or off, or rename it",
-      description: "Either field may be sent. A name is at most 60 characters; an empty name or null removes it.",
-      body: z.object({ leadsEnabled: z.boolean().optional(), name: z.string().max(60).nullable().optional() }),
+      summary: "Switch a connection's lead import on or off",
+      body: z.object({ leadsEnabled: z.boolean() }),
       success: {
         status: 200,
         description: "Updated connection",

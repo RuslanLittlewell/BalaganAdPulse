@@ -31,7 +31,6 @@ import { tariffRefusal } from "@/entities/tariff/index.js";
 export interface Connection {
   id: string;
   provider: "META" | "GOOGLE" | "YANDEX";
-  name: string | null;
   accountId: string;
   currency: string;
   timezone: string;
@@ -90,14 +89,29 @@ const failureOf = (error: unknown) => {
   return failureText(code);
 };
 
-export function useRenameIntegration(projectId: string) {
+export interface SourceName {
+  provider: string;
+  accountId: string;
+  name: string;
+}
+
+const sourceNamesKey = (projectId: string) => ["source-names", projectId];
+const SOURCE_PROVIDERS: readonly string[] = ["META", "GOOGLE", "YANDEX"];
+export const isNamedProvider = (provider: string) => SOURCE_PROVIDERS.includes(provider);
+
+export function useSourceNames(projectId: string) {
+  return useQuery({
+    queryKey: sourceNamesKey(projectId),
+    queryFn: ({ signal }) => http.get<SourceName[]>(`/projects/${projectId}/source-names`, { signal }),
+  });
+}
+
+export function useRenameSource(projectId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, name }: { id: string; name: string }) =>
-      http.patch<Connection>(`${integrationsPath(projectId)}/${id}`, { name }),
-    onSuccess: (saved) =>
-      queryClient.setQueryData<Connection[]>(integrationsKey(projectId), (list) =>
-        list?.map((item) => (item.id === saved.id ? saved : item))),
+    mutationFn: ({ provider, accountId, name }: SourceName) =>
+      http.put<void>(`/projects/${projectId}/source-names/${provider}/${encodeURIComponent(accountId)}`, { name }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: sourceNamesKey(projectId) }),
   });
 }
 
@@ -138,7 +152,43 @@ function useRefreshOnImport(projectId: string, connections: Connection[] | undef
   }, [connections, projectId, queryClient]);
 }
 
-export function MetaIntegration({ projectId }: { projectId: string }) {
+export interface ReconnectRequest {
+  provider: string;
+  accountId: string;
+}
+
+export interface DisconnectedSource extends ReconnectRequest {
+  label: string;
+}
+
+function DisconnectedChip({ source, onReconnect }: { source: DisconnectedSource; onReconnect: () => void }) {
+  return (
+    <button
+      type="button"
+      title={t("source.reconnect")}
+      onClick={onReconnect}
+      className="flex h-9 items-center gap-2 rounded-md border border-dashed border-border bg-muted/30 px-3 text-sm font-medium text-muted-foreground outline-none hover:border-primary/40 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+    >
+      <ProviderLogo provider={source.provider as IntegrationProvider} className="size-4 shrink-0 opacity-50 grayscale" />
+      <span className="truncate">{source.label}</span>
+      <span className="text-xs font-normal">{t("source.disconnected")}</span>
+    </button>
+  );
+}
+
+export function MetaIntegration({
+  projectId,
+  reconnect,
+  onReconnectHandled,
+  disconnected = [],
+}: {
+  projectId: string;
+  reconnect?: ReconnectRequest | null;
+  onReconnectHandled?: () => void;
+  disconnected?: readonly DisconnectedSource[];
+}) {
+  const [asked, setAsked] = useState<ReconnectRequest | null>(null);
+  const request = reconnect ?? asked;
   const allowed = useCan("update", "integration");
   const connections = useIntegrations(projectId, allowed);
   const sites = useSeoSites(allowed ? projectId : null);
@@ -146,6 +196,23 @@ export function MetaIntegration({ projectId }: { projectId: string }) {
   const [adding, setAdding] = useState(false);
   const [signInFailure, setSignInFailure] = useState<string | null>(null);
   const [reconnectingMeta, setReconnectingMeta] = useState<string | null>(null);
+  const [presetAccount, setPresetAccount] = useState<string | null>(null);
+  useEffect(() => {
+    if (!request || !connections.isSuccess) return;
+    const existing = connections.data.find(
+      (connection) => connection.provider === request.provider && connection.accountId === request.accountId,
+    );
+    if (request.provider === "META") {
+      if (existing) setReconnectingMeta(existing.id);
+      else setPresetAccount(request.accountId);
+    } else if (request.provider === "GOOGLE" || request.provider === "YANDEX") {
+      const network = request.provider === "GOOGLE" ? GOOGLE_ADS : YANDEX_DIRECT;
+      setSignInFailure(null);
+      startAdSignIn(network, projectId, existing?.id).catch((error: unknown) => setSignInFailure(adSignInFailureOf(network, error)));
+    }
+    setAsked(null);
+    onReconnectHandled?.();
+  }, [request, connections.isSuccess, connections.data, projectId, onReconnectHandled]);
   useRefreshOnImport(projectId, connections.data);
   const { role } = useAuth();
   const firstAccount = useHint(
@@ -212,6 +279,13 @@ export function MetaIntegration({ projectId }: { projectId: string }) {
         {(connections.data ?? []).map((connection) => connection.provider === "META"
           ? <MetaConnectionCard key={connection.id} projectId={projectId} connection={connection} />
           : <AdConnectionCard key={connection.id} network={connection.provider === "GOOGLE" ? GOOGLE_ADS : YANDEX_DIRECT} projectId={projectId} connection={connection} />)}
+        {disconnected.map((source) => (
+          <DisconnectedChip
+            key={`${source.provider}:${source.accountId}`}
+            source={source}
+            onReconnect={() => setAsked({ provider: source.provider, accountId: source.accountId })}
+          />
+        ))}
         {(sites.data ?? []).map((site) => <SeoConnectionCard key={site.id} projectId={projectId} site={site} />)}
         <Hint
           open={firstAccount.open && !choosing && !adding}
@@ -250,6 +324,9 @@ export function MetaIntegration({ projectId }: { projectId: string }) {
           }}
         />
         {adding && <MetaConnectionForm projectId={projectId} onClose={() => setAdding(false)} />}
+        {presetAccount && (
+          <MetaConnectionForm projectId={projectId} presetAccountId={presetAccount} onClose={() => setPresetAccount(null)} />
+        )}
         {reconnectingMeta && (
           <MetaConnectionForm
             projectId={projectId}
@@ -355,14 +432,16 @@ function MetaConnectionCard({ projectId, connection }: { projectId: string; conn
 function MetaConnectionForm({
   projectId,
   connection,
+  presetAccountId,
   onClose,
 }: {
   projectId: string;
   connection?: Connection;
+  presetAccountId?: string;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
-  const [accountId, setAccountId] = useState(connection?.accountId ?? "");
+  const [accountId, setAccountId] = useState(connection?.accountId ?? presetAccountId ?? "");
   const [token, setToken] = useState("");
   const tracksLeads = useModuleEnabled("CRM");
   const [leadsEnabled, setLeadsEnabled] = useState(connection?.leadsEnabled ?? false);

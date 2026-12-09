@@ -11,33 +11,34 @@ import {
   TextField,
   useAlerts,
 } from "@/shared/ui/index.js";
-import { useRenameIntegration } from "./MetaIntegration.js";
+import { useRenameSource } from "./MetaIntegration.js";
 
-export const INTEGRATION_NAME_LIMIT = 60;
+export const SOURCE_NAME_LIMIT = 60;
 
-export interface RenamedIntegration {
-  id: string;
+export interface RenamedSource {
+  provider: string;
+  accountId: string;
   name: string | null;
   original: string;
 }
 
-export function RenameIntegrationDialog({
+export function RenameSourceDialog({
   projectId,
-  integration,
+  source,
   onClose,
 }: {
   projectId: string;
-  integration: RenamedIntegration;
+  source: RenamedSource;
   onClose: () => void;
 }) {
-  const [name, setName] = useState(integration.name ?? "");
-  const rename = useRenameIntegration(projectId);
+  const [name, setName] = useState(source.name ?? "");
+  const rename = useRenameSource(projectId);
   const { raise } = useAlerts();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     rename.mutate(
-      { id: integration.id, name: name.trim() },
+      { provider: source.provider, accountId: source.accountId, name: name.trim() },
       { onSuccess: onClose, onError: () => raise(t("integration.rename.failed")) },
     );
   };
@@ -48,13 +49,13 @@ export function RenameIntegrationDialog({
         <form onSubmit={submit} className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>{t("integration.rename.title")}</DialogTitle>
-            <DialogDescription>{integration.original}</DialogDescription>
+            <DialogDescription>{source.original}</DialogDescription>
           </DialogHeader>
           <TextField
             label={t("integration.rename.name")}
             value={name}
-            maxLength={INTEGRATION_NAME_LIMIT}
-            placeholder={integration.original}
+            maxLength={SOURCE_NAME_LIMIT}
+            placeholder={source.original}
             autoFocus
             onChange={(event) => setName(event.target.value)}
           />

@@ -201,6 +201,7 @@ export const ru = {
   "source.title": "Источники",
   "source.add": "Источник",
   "source.reconnect": "Переподключить",
+  "source.disconnected": "отключён",
   "source.status.GREEN": "данные свежие",
   "source.status.YELLOW": "данные могут быть неактуальны",
   "source.status.RED": "нужно действие",

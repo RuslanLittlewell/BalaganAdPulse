@@ -70,7 +70,8 @@ export interface IntegrationRepository {
   remove(context: TransactionContext, id: string): Promise<void>;
   queue(id: string, now: Date): Promise<void>;
   setLeadsEnabled(id: string, enabled: boolean, now: Date): Promise<void>;
-  rename(context: TransactionContext, id: string, name: string | null): Promise<void>;
+  sourceNames(projectId: string): Promise<{ provider: string; accountId: string; name: string }[]>;
+  setSourceName(context: TransactionContext, projectId: string, provider: string, accountId: string, name: string | null): Promise<void>;
   holdsFigures(projectId: string): Promise<boolean>;
   activity(projectId: string, now: Date): Promise<Map<string, { spendDays: number; leadCount: number }>>;
   adoptCurrency(context: TransactionContext, projectId: string, currency: string): Promise<void>;

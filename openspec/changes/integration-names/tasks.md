@@ -1,6 +1,6 @@
 ## 1. API
 
-- [x] 1.1 Add `name` to `project_integration` with its migration, the public view and the PATCH with its OpenAPI description
+- [x] 1.1 Add `project_source_name` with its migration, the list and set endpoints with their OpenAPI description, and the audit entry
 
 ## 2. Web
 

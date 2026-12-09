@@ -4,6 +4,7 @@ export const metadata = z
   .object({
     id: z.uuid(),
     provider: z.enum(["META", "GOOGLE", "YANDEX"]),
+    name: z.string().nullable(),
     accountId: z.string(),
     currency: z.string(),
     timezone: z.string(),
@@ -72,8 +73,9 @@ export const integrationDoc: RouteDoc = {
     {
       method: "patch",
       path: "/:id/integrations/:integrationId",
-      summary: "Switch a connection's lead import on or off",
-      body: z.object({ leadsEnabled: z.boolean() }),
+      summary: "Switch a connection's lead import on or off, or rename it",
+      description: "Either field may be sent. A name is at most 60 characters; an empty name or null removes it.",
+      body: z.object({ leadsEnabled: z.boolean().optional(), name: z.string().max(60).nullable().optional() }),
       success: {
         status: 200,
         description: "Updated connection",

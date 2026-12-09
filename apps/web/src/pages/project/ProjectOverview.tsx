@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { MetaIntegration, useIntegrations } from "@/features/meta-integration/index.js";
+import {
+  MetaIntegration,
+  RenameIntegrationDialog,
+  useIntegrations,
+  type RenamedIntegration,
+} from "@/features/meta-integration/index.js";
 import { AddChip, EmptyState, Skeleton, Switch, Tabs, useAlerts } from "@/shared/ui/index.js";
 import { t } from "@/shared/config/index.js";
 import { cn, projectPath, useShareScope } from "@/shared/lib/index.js";
@@ -93,6 +98,7 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
   const rememberSource = useSourceMemory((state) => state.rememberSource);
   const [runningOnly, setRunningOnly] = useState(true);
   const [highlighted, setHighlighted] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<RenamedIntegration | null>(null);
   useEffect(() => {
     setRunningOnly(true);
   }, [projectId]);
@@ -105,15 +111,19 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
     (member) => member.userId === user?.id && member.status === "ACTIVE",
   );
 
-  const sources = new Map<string, { label: string; account: KpiAccount }>();
-  const addSource = (account: KpiAccount, label: string) => {
+  const sources = new Map<string, { label: string; account: KpiAccount; hint?: string; integrationId?: string; name?: string }>();
+  const addSource = (account: KpiAccount, label: string, named?: { integrationId: string; name: string | null }) => {
     const key = sourceKey(account.channel, account.accountId);
-    if (!sources.has(key)) sources.set(key, { label, account });
+    if (sources.has(key)) return;
+    sources.set(key, named?.name
+      ? { label: named.name, hint: label, account, integrationId: named.integrationId, name: named.name }
+      : { label, account, ...(named ? { integrationId: named.integrationId } : {}) });
   };
   for (const connection of integrations.data ?? []) {
     addSource(
       { channel: connection.provider, accountId: connection.accountId },
       `${t(`integrations.provider.${connection.provider}`)} · ${connection.accountId}`,
+      { integrationId: connection.id, name: connection.name },
     );
   }
   const all = campaigns.data ?? [];
@@ -201,18 +211,29 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
   const sourceTabs = tabKeys.length > 0 ? (
     <Tabs
       items={[
-        ...[...sources].map(([id, { label }]) => ({ id, label })),
+        ...[...sources].map(([id, { label, hint, integrationId, name }]) => ({
+          id,
+          label,
+          hint,
+          onEdit: managesIntegrations && !previewing && integrationId
+            ? () => setRenaming({ id: integrationId, name: name ?? null, original: hint ?? label })
+            : undefined,
+        })),
         ...sites.map((entry) => ({ id: entry.key, label: entry.label })),
       ]}
       activeId={chosen}
       onSelect={(id) => rememberSource(project.id, id)}
       ariaLabel={t("campaigns.sources")}
+      editLabel={t("project.edit")}
       className="w-fit"
     />
   ) : null;
 
   return (
     <>
+          {renaming ? (
+            <RenameIntegrationDialog projectId={project.id} integration={renaming} onClose={() => setRenaming(null)} />
+          ) : null}
           {previewing || !managesIntegrations ? null : <MetaIntegration key={project.id} projectId={project.id} />}
 
           <div className={cn("flex flex-wrap items-center justify-between gap-2", !previewing && "border-t pt-2")}>

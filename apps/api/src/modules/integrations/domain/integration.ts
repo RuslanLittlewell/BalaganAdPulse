@@ -15,6 +15,7 @@ export interface Integration extends Account {
   id: string;
   projectId: string;
   provider: string;
+  name: string | null;
   loginCustomerId: string | null;
   leadsEnabled: boolean;
   encryptedToken: string;
@@ -47,10 +48,10 @@ export interface LeadPollJob extends Integration {
 
 export function publicIntegration(row: Integration | null, activity?: { spendDays: number; leadCount: number }, now: Date = new Date()) {
   if (!row) return null;
-  const { id, provider, accountId, currency, timezone, status, lastSuccessAt, lastError, nextDailyAt, leadsEnabled } = row;
+  const { id, provider, name, accountId, currency, timezone, status, lastSuccessAt, lastError, nextDailyAt, leadsEnabled } = row;
   const leads = { status: row.leadsStatus, lastSuccessAt: row.leadsLastSuccessAt, lastError: row.leadsLastError };
   const health = sourceHealth({ status, lastError, lastSuccessAt, leads: leadsEnabled ? leads : null, now, ...activity });
-  return { id, provider, accountId, currency, timezone, status, lastSuccessAt, lastError, nextDailyAt, leadsEnabled, leads, health };
+  return { id, provider, name, accountId, currency, timezone, status, lastSuccessAt, lastError, nextDailyAt, leadsEnabled, leads, health };
 }
 
 export const PROVIDERS = ["META", "GOOGLE", "YANDEX"] as const;

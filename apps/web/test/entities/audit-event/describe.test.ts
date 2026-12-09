@@ -9,6 +9,14 @@ const event = (summary: string, fields: Partial<AuditEvent> = {}): AuditEvent =>
 
 const read = (summary: string, fields: Partial<AuditEvent> = {}) => describeAuditEvent(event(summary, fields));
 
+describe("an ad account renamed", () => {
+  it("names the previous label and the new name", () => {
+    expect(read("Renamed advertising account “Meta · 123” to “Арена Авто”", { entityType: "project" })).toMatchObject({
+      subject: "Рекламный кабинет", name: "Meta · 123", detail: "переименован в «Арена Авто»",
+    });
+  });
+});
+
 describe("reading an audit event in Russian", () => {
   it.each([
     ["Created task “Создать задачу”", "task", { subject: "Задача", name: "Создать задачу", detail: null }],

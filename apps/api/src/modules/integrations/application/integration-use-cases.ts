@@ -10,6 +10,8 @@ import type {
 import { nextMorning } from "./schedule.js";
 import { auditConnection, ensureConnectable, explained, reachableProject } from "./connection-rules.js";
 
+const PROVIDER_LABEL: Readonly<Record<string, string>> = { META: "Meta", GOOGLE: "Google", YANDEX: "Яндекс" };
+
 export function createIntegrationUseCases(d: IntegrationDependencies) {
   const creativeLoads = new Map<string, Promise<CreativeView[]>>();
 
@@ -148,6 +150,32 @@ export function createIntegrationUseCases(d: IntegrationDependencies) {
           return publicIntegration(row);
         });
       });
+    },
+
+    update: async (
+      actor: ActorContext,
+      projectId: string,
+      id: string,
+      change: { leadsEnabled?: boolean; name?: string | null },
+    ) => {
+      const { project, found } = await connection(actor, projectId, id);
+      if (change.leadsEnabled !== undefined) {
+        if (found.provider !== "META")
+          throw new AppError("validation", "Lead import is available for Meta only");
+        await d.repository.setLeadsEnabled(id, change.leadsEnabled, d.clock.now());
+      }
+      if (change.name !== undefined) {
+        const label = (name: string | null) => name ?? `${PROVIDER_LABEL[found.provider] ?? found.provider} · ${found.accountId}`;
+        await d.unitOfWork.run(async (context) => {
+          await d.repository.rename(context, id, change.name ?? null);
+          await audited(
+            actor,
+            project,
+            `Renamed advertising account “${label(found.name)}” to “${label(change.name ?? null)}”`,
+          )(context);
+        });
+      }
+      return presentRead(projectId, id);
     },
 
     setLeadsEnabled: async (

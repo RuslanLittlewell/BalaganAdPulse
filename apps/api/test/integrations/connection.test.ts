@@ -206,6 +206,11 @@ it("lists names to a guest who reaches the project, but refuses a guest the rena
   expect((await names(guest.auth)).body).toHaveLength(1);
   expect((await request(app).put(source()).set(guest.auth).send({ name: "x" })).status).toBe(403);
 });
+it("hides the names from a partner", async () => {
+  const partner = await signInAs("Partner", { role: "PARTNER" });
+
+  expect([403, 404]).toContain((await names(partner.auth)).status);
+});
 it("refuses a name past 60 characters and an unknown provider", async () => {
   expect((await request(app).put(source()).set(auth).send({ name: "я".repeat(61) })).status).toBe(400);
   expect((await request(app).put(source("TIKTOK")).set(auth).send({ name: "x" })).status).toBe(400);

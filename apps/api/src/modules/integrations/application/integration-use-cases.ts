@@ -153,7 +153,9 @@ export function createIntegrationUseCases(d: IntegrationDependencies) {
     },
 
     sourceNames: async (actor: ActorContext, projectId: string) => {
-      if (!(await d.projects.findReachable(actor, projectId))) throw new AppError("not-found", "Project not found");
+      if (actor.role === "PARTNER" || !(await d.projects.findReachable(actor, projectId))) {
+        throw new AppError("not-found", "Project not found");
+      }
       return d.repository.sourceNames(projectId);
     },
 

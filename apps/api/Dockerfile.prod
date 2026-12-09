@@ -68,6 +68,7 @@ COPY --from=build /app/apps/api/dist /app/apps/api/dist
 COPY --from=build /app/apps/web/dist /app/apps/web/dist
 COPY --from=build /app/apps/landing/dist /app/apps/landing/dist
 COPY apps/api/prisma /app/apps/api/prisma
+COPY apps/api/assets /app/apps/api/assets
 COPY apps/api/prisma.config.ts /app/apps/api/
 USER node
 EXPOSE 3000

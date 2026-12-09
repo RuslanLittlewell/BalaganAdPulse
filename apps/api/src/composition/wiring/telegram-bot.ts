@@ -12,10 +12,14 @@ import {
   createTelegramLinkUseCases,
   createTelegramNotificationRelay,
   createTelegramRouter,
+  createTelegramSupportUseCases,
+  escapeHtml,
+  FileBotMedia,
   createUpdatePoller,
   notificationMessage,
   type DayRange,
   type SummaryReads,
+  type SupportDeskHolder,
   type TaskCreation,
 } from "#modules/telegram-bot/index.js";
 import { GroqSpeechToText, GroqTaskReader } from "#modules/telegram-bot/infrastructure/groq.js";
@@ -97,7 +101,18 @@ export function wireTelegramBot(
     links, members, tokens: new RandomLinkTokens(), identity: telegram, clock,
   });
   const telegramRouter = createTelegramRouter(linkUseCases);
-  if (!settings || !telegram) return { telegramRouter, telegramLinks: linkUseCases, telegramPoller: IDLE_POLLER };
+  const supportDesk: SupportDeskHolder = { desk: null };
+  const none = async () => undefined;
+  if (!settings || !telegram) {
+    return {
+      telegramRouter, telegramLinks: linkUseCases, telegramPoller: IDLE_POLLER, supportDesk, supportRelay: none,
+      reminderChannel: null,
+    };
+  }
+  const support = createTelegramSupportUseCases({
+    links, members, holder: supportDesk, api: telegram, ids, clock,
+    reply: (text) => BOT_COPY.support.reply(escapeHtml(text)),
+  });
 
   const drafts = createTaskDraftUseCases({
     links,
@@ -121,10 +136,18 @@ export function wireTelegramBot(
   });
   const bot = createTelegramBot({
     api: telegram, links: linkUseCases, drafts, summaries: summaryUseCases, appUrl: config.appUrl,
+    support, media: new FileBotMedia(config.telegramMediaDirectory),
   });
   return {
     telegramRouter,
     telegramLinks: linkUseCases,
+    supportDesk,
+    supportRelay: support.relay,
+    reminderChannel: {
+      send: (chatId: number, steps: readonly string[]) => telegram.sendMessage(chatId, {
+        html: BOT_COPY.reminder.text(steps.map((step) => BOT_COPY.reminder.steps[step] ?? step)),
+      }),
+    },
     telegramPoller: createUpdatePoller({
       api: telegram, handle: bot.handle, prepare: () => telegram.setCommands(BOT_COPY.commands),
     }),

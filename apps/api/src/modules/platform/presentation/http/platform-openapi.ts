@@ -16,7 +16,14 @@ const platformOrganization = z.object({
   activeMembers: z.number().int(),
   createdAt: z.iso.datetime(),
   onboarding: z.object({
-    steps: z.array(z.object({ key: z.enum(ONBOARDING_STEPS), done: z.boolean() })),
+    steps: z.array(z.object({
+      key: z.enum(ONBOARDING_STEPS),
+      done: z.boolean(),
+      skipped: z.boolean(),
+      opened: z.boolean(),
+      remindedAt: z.iso.datetime().nullable(),
+      reminders: z.number().int(),
+    })),
   }),
   lastActiveAt: z.iso.datetime().nullable(),
   firstAdmin: z.object({
@@ -31,8 +38,20 @@ const createdOrganization = z.object({
   registrationUrl: z.string(),
 });
 
+const organizationMember = z.object({
+  membershipId: z.string(),
+  name: z.string(),
+  email: z.email().nullable(),
+  login: z.string().nullable(),
+  role: z.string(),
+  status: z.string(),
+  telegramLinked: z.boolean(),
+  lastActiveAt: z.iso.datetime().nullable(),
+});
+
 export const platformComponents: ComponentDocs = {
   PlatformOrganization: platformOrganization,
+  OrganizationMember: organizationMember,
   CreatedOrganization: createdOrganization,
 };
 
@@ -47,6 +66,14 @@ export const platformDoc: RouteDoc = {
       description: "Oldest first, with the tariff and trial end of each, the modules it is entitled to, its active members and the state of its first administrator's invitation.",
       success: { status: 200, description: "The organizations", schema: arrayOf(ref("PlatformOrganization")) },
       errors: [401, 403],
+    },
+    {
+      method: "get",
+      path: "/organizations/:id/members",
+      summary: "List the people of one organization",
+      description: "Admins first, then by name. Each person with the role, the membership status, whether the Telegram bot is linked and the last activity.",
+      success: { status: 200, description: "The members", schema: arrayOf(ref("OrganizationMember")) },
+      errors: [401, 403, 404],
     },
     {
       method: "post",

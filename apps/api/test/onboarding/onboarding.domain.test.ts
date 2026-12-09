@@ -7,33 +7,33 @@ const nothing: StepFacts = {
 };
 
 describe("the steps of a role", () => {
-  it("gives an admin six steps in order when the bot is offered and the tariff has room", () => {
-    expect(stepsFor({ role: "ADMIN", userLimit: 5, telegramOffered: true }))
-      .toEqual(["client", "project", "adAccount", "team", "kpi", "telegram"]);
-  });
-
-  it("leaves out inviting an employee when the tariff allows one user", () => {
-    expect(stepsFor({ role: "ADMIN", userLimit: 1, telegramOffered: true })).not.toContain("team");
-    expect(stepsFor({ role: "ADMIN", userLimit: null, telegramOffered: true })).toContain("team");
+  it("gives an admin six steps with the bot first when it is offered", () => {
+    expect(stepsFor({ role: "ADMIN", telegramOffered: true }))
+      .toEqual(["telegram", "client", "project", "adAccount", "team", "kpi"]);
   });
 
   it("leaves out the bot when it is not offered", () => {
-    expect(stepsFor({ role: "ADMIN", userLimit: null, telegramOffered: false }))
+    expect(stepsFor({ role: "ADMIN", telegramOffered: false }))
       .toEqual(["client", "project", "adAccount", "team", "kpi"]);
-    expect(stepsFor({ role: "MANAGER", userLimit: null, telegramOffered: false })).toEqual(["profile"]);
+    expect(stepsFor({ role: "MANAGER", telegramOffered: false })).toEqual(["profile"]);
+    expect(stepsFor({ role: "CLIENT_ADMIN", telegramOffered: false })).toEqual(["team"]);
   });
 
-  it("gives a manager the profile and the bot", () => {
-    expect(stepsFor({ role: "MANAGER", userLimit: 1, telegramOffered: true })).toEqual(["profile", "telegram"]);
+  it("gives a manager the bot before the profile", () => {
+    expect(stepsFor({ role: "MANAGER", telegramOffered: true })).toEqual(["telegram", "profile"]);
   });
 
-  it.each(["GUEST", "CLIENT", "CLIENT_ADMIN"] as const)("gives %s no steps", (role) => {
-    expect(stepsFor({ role, userLimit: null, telegramOffered: true })).toEqual([]);
+  it("gives a client principal the bot and the team step", () => {
+    expect(stepsFor({ role: "CLIENT_ADMIN", telegramOffered: true })).toEqual(["telegram", "team"]);
+  });
+
+  it.each(["GUEST", "CLIENT"] as const)("gives %s no steps", (role) => {
+    expect(stepsFor({ role, telegramOffered: true })).toEqual([]);
   });
 });
 
 describe("whether a step is done", () => {
-  const admin = { role: "ADMIN" as const, userLimit: null, telegramOffered: true };
+  const admin = { role: "ADMIN" as const, telegramOffered: true };
 
   it("reads every step of a fresh organization as not done", () => {
     expect(onboardingSteps(admin, nothing).every((step) => !step.done)).toBe(true);
@@ -52,7 +52,30 @@ describe("whether a step is done", () => {
   });
 
   it("reads a manager's profile as done once a phone or a Telegram name is there", () => {
-    expect(onboardingSteps({ role: "MANAGER", userLimit: null, telegramOffered: false }, { ...nothing, profileFilled: true }))
-      .toEqual([{ key: "profile", done: true }]);
+    expect(onboardingSteps({ role: "MANAGER", telegramOffered: false }, { ...nothing, profileFilled: true }))
+      .toEqual([{ key: "profile", done: true, skipped: false }]);
+  });
+});
+
+describe("whether a step is skipped", () => {
+  const admin = { role: "ADMIN" as const, telegramOffered: true };
+  const skippedKeys = (facts: Partial<StepFacts>, skipped: string[]) =>
+    onboardingSteps(admin, { ...nothing, ...facts }, new Set(skipped)).filter((step) => step.skipped).map((step) => step.key);
+
+  it("marks a step the person skipped", () => {
+    expect(skippedKeys({}, ["telegram", "kpi"])).toEqual(["telegram", "kpi"]);
+  });
+
+  it("lets done win over a skip", () => {
+    expect(skippedKeys({ telegramLinked: true }, ["telegram", "kpi"])).toEqual(["kpi"]);
+  });
+
+  it("ignores a skip of a step outside the list", () => {
+    expect(skippedKeys({}, ["profile"])).toEqual([]);
+  });
+
+  it("reads a skip as not done", () => {
+    const steps = onboardingSteps(admin, nothing, new Set(["telegram"]));
+    expect(steps[0]).toEqual({ key: "telegram", done: false, skipped: true });
   });
 });

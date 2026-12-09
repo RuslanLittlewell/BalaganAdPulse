@@ -32,6 +32,13 @@ export interface TelegramLinks {
   unlink(membershipId: string): Promise<void>;
   chatFor(membershipId: string): Promise<number | null>;
   setNotifications(membershipId: string, on: boolean): Promise<boolean>;
+  supportUntil(chatId: number): Promise<Date | null>;
+  setSupportUntil(chatId: number, until: Date | null): Promise<void>;
+  supportChatOf(membershipId: string, now: Date): Promise<number | null>;
+}
+
+export interface BotMedia {
+  load(file: string): Promise<Uint8Array | null>;
 }
 
 export interface TelegramMembers {

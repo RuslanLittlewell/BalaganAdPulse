@@ -1,6 +1,11 @@
+import { useState } from "react";
+import { ChevronRightIcon } from "lucide-react";
 import { TARIFFS } from "@adpulse/access-policy";
 import {
   onboardingProgress,
+  stepTone,
+  type StepTone,
+  useOrganizationMembers,
   usePlatformOrganizations,
   type PlatformOrganization,
 } from "@/entities/platform-organization/index.js";
@@ -9,7 +14,7 @@ import {
   registrationLink,
 } from "@/features/organization-admin/index.js";
 import { tariffName } from "@/entities/tariff/index.js";
-import { t } from "@/shared/config/index.js";
+import { t, type MessageKey } from "@/shared/config/index.js";
 import {
   ariaSortOf,
   cn,
@@ -19,6 +24,7 @@ import {
   type SortValue,
 } from "@/shared/lib/index.js";
 import { CopyButton, Loader, SortButton } from "@/shared/ui/index.js";
+import WarmTooltip from "@/shared/ui/WarmTooltip/WarmTooltip.js";
 
 type SortableColumn =
   | "name"
@@ -122,7 +128,7 @@ export function OrganizationTable() {
       </thead>
       <tbody>
         {sorting.rows.map((organization) => (
-          <OrganizationRow key={organization.id} organization={organization} />
+          <OrganizationRows key={organization.id} organization={organization} />
         ))}
       </tbody>
     </table>
@@ -161,10 +167,63 @@ function SortableHeader({
   );
 }
 
+const COLUMN_COUNT = 9;
+
+function OrganizationRows({ organization }: { organization: PlatformOrganization }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <>
+      <OrganizationRow organization={organization} expanded={expanded} onToggle={() => setExpanded((open) => !open)} />
+      {expanded && (
+        <tr className="border-b bg-muted/30" data-members-of={organization.id}>
+          <td colSpan={COLUMN_COUNT} className="py-2 pl-9 pr-3">
+            <OrganizationMembers organizationId={organization.id} />
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
+function OrganizationMembers({ organizationId }: { organizationId: string }) {
+  const members = useOrganizationMembers(organizationId, true);
+  if (members.isPending) return <Loader />;
+  if (members.isError) return <p className="text-sm text-destructive">{t("platform.members.error")}</p>;
+  if (members.data.length === 0) return <p className="text-sm text-muted-foreground">{t("platform.members.empty")}</p>;
+  return (
+    <ul aria-label={t("platform.members.list")} className="flex flex-col gap-1 text-sm">
+      {members.data.map((member) => (
+        <li key={member.membershipId} className="grid grid-cols-[minmax(0,2fr)_minmax(0,2fr)_9rem_6rem_6rem_9rem] items-center gap-3">
+          <span className="truncate font-medium">{member.name}</span>
+          <span className="truncate text-muted-foreground">{member.email ?? member.login ?? "—"}</span>
+          <span>{t(`role.${member.role}` as MessageKey)}</span>
+          <span className={cn("text-xs", member.status === "ACTIVE" ? "text-muted-foreground" : "text-destructive")}>
+            {t(`platform.members.status.${member.status}` as MessageKey)}
+          </span>
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span
+              aria-hidden
+              className={cn("size-2 rounded-full", member.telegramLinked ? "bg-emerald-500" : "bg-destructive")}
+            />
+            Telegram
+          </span>
+          <span className="text-xs text-muted-foreground">
+            {member.lastActiveAt ? formatDateTime(member.lastActiveAt) : "—"}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function OrganizationRow({
   organization,
+  expanded,
+  onToggle,
 }: {
   organization: PlatformOrganization;
+  expanded: boolean;
+  onToggle: () => void;
 }) {
   return (
     <tr className="border-b align-middle" data-status={organization.status}>
@@ -177,12 +236,24 @@ function OrganizationRow({
             : "border-l-red-500",
         )}
       >
-        <span className="flex flex-col">
-          <span>{organization.name}</span>
-          <span className="text-xs font-normal text-muted-foreground">
-            {organization.slug}
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-label={organization.name}
+          onClick={onToggle}
+          className="flex w-full items-center gap-1.5 text-left"
+        >
+          <ChevronRightIcon
+            aria-hidden
+            className={cn("size-3 shrink-0 text-muted-foreground transition-transform", expanded && "rotate-90")}
+          />
+          <span className="flex flex-col">
+            <span>{organization.name}</span>
+            <span className="text-xs font-normal text-muted-foreground">
+              {organization.slug}
+            </span>
           </span>
-        </span>
+        </button>
       </th>
       <td className="py-2">
         <span
@@ -228,33 +299,51 @@ function OrganizationRow({
   );
 }
 
+const TONE_CLASS: Readonly<Record<StepTone, string>> = {
+  red: "bg-destructive",
+  green: "bg-emerald-500",
+  orange: "bg-orange-500",
+  gray: "bg-zinc-500",
+  open: "bg-muted",
+};
+
+function StepLine({ step }: { step: PlatformOrganization["onboarding"]["steps"][number] }) {
+  const reminded = step.remindedAt
+    ? `: ${t("platform.onboarding.reminded")} ${formatDateTime(step.remindedAt)} (${step.reminders})`
+    : "";
+  return (
+    <span className="flex items-center gap-2 whitespace-nowrap">
+      <span aria-hidden className={cn("size-2 shrink-0 rounded-full", TONE_CLASS[stepTone(step)])} />
+      <span>{t(`onboarding.step.${step.key}`)}{reminded}</span>
+    </span>
+  );
+}
+
 function OnboardingTracker({ organization }: { organization: PlatformOrganization }) {
   const { steps } = organization.onboarding;
   const progress = onboardingProgress(steps);
   return (
-    <span
-      className="flex flex-col gap-1"
-      title={steps
-        .map((step) => `${step.done ? "✓" : "○"} ${t(`onboarding.step.${step.key}`)}`)
-        .join("\n")}
+    <WarmTooltip
+      side="bottom"
+      delay={0}
+      content={<span className="flex flex-col gap-1">{steps.map((step) => <StepLine key={step.key} step={step} />)}</span>}
     >
-      <span
-        className={cn("tabular-nums", progress.complete && "text-primary")}
-      >
-        {progress.done} {t("onboarding.of")} {progress.total}
+      <span className="flex flex-col gap-1">
+        <span
+          className={cn("tabular-nums", progress.complete && "text-primary")}
+        >
+          {progress.done} {t("onboarding.of")} {progress.total}
+        </span>
+        <span className="flex gap-0.5" aria-hidden="true">
+          {steps.map((step) => (
+            <span
+              key={step.key}
+              className={cn("h-1 w-3 rounded-full", TONE_CLASS[stepTone(step)])}
+            />
+          ))}
+        </span>
       </span>
-      <span className="flex gap-0.5" aria-hidden="true">
-        {steps.map((step) => (
-          <span
-            key={step.key}
-            className={cn(
-              "h-1 w-3 rounded-full",
-              step.done ? "bg-primary" : "bg-muted",
-            )}
-          />
-        ))}
-      </span>
-    </span>
+    </WarmTooltip>
   );
 }
 

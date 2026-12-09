@@ -42,6 +42,7 @@ export interface Config {
   mail: MailConfig | null;
   supportEmail: string | null;
   taskTimeZone: string;
+  telegramMediaDirectory: string;
   telegramBot: TelegramBotConfig | null;
   supportChat: SupportChatConfig | null;
   googleAds: GoogleAdsConfig | null;
@@ -192,6 +193,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     mail: mailConfig(env),
     supportEmail: supportEmail(env),
     taskTimeZone: taskTimeZone(env),
+    telegramMediaDirectory: env.TELEGRAM_MEDIA_DIR?.trim() || "assets/telegram",
     telegramBot: telegramBotConfig(env),
     supportChat: supportChatConfig(env),
     googleAds: googleAdsConfig(env, appUrl),

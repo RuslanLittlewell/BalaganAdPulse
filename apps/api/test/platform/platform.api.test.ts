@@ -87,6 +87,39 @@ describe("the platform administrator's session", () => {
   });
 });
 
+describe("the people of an organization", () => {
+  it("lists admins first, then by name, with the bot flag", async () => {
+    const { auth } = await signInAsPlatformAdmin();
+    await signInAs("Борис", { role: "MANAGER" });
+    const admin = await signInAs("Яна", { role: "ADMIN" });
+    await prisma.telegramLink.create({ data: { membershipId: admin.membership!.id, chatId: 4_100_000_001, username: null } });
+    await signInAs("Анна", { role: "MANAGER" });
+    const org = await currentOrg();
+
+    const res = await request(app).get(`${ORGANIZATIONS}/${org.id}/members`).set(auth);
+
+    expect(res.status).toBe(200);
+    expect(res.body.map((member: { name: string }) => member.name)).toEqual(["Яна", "Анна", "Борис"]);
+    expect(res.body[0]).toMatchObject({ role: "ADMIN", status: "ACTIVE", telegramLinked: true });
+    expect(res.body[1]).toMatchObject({ role: "MANAGER", telegramLinked: false });
+  });
+
+  it("answers not found for an unknown organization", async () => {
+    const { auth } = await signInAsPlatformAdmin();
+
+    const res = await request(app).get(`${ORGANIZATIONS}/00000000-0000-4000-8000-000000000000/members`).set(auth);
+
+    expect(res.status).toBe(404);
+  });
+
+  it("is refused to an organization's own admin", async () => {
+    const { auth } = await signInAs("Admin", { role: "ADMIN" });
+    const org = await currentOrg();
+
+    expect((await request(app).get(`${ORGANIZATIONS}/${org.id}/members`).set(auth)).status).toBe(403);
+  });
+});
+
 describe("listing organizations", () => {
   it("lists the existing organization with every module and its active members", async () => {
     const { auth } = await signInAsPlatformAdmin();
@@ -110,16 +143,32 @@ describe("listing organizations", () => {
       createdAt: expect.any(String),
       onboarding: {
         steps: [
-          { key: "client", done: false },
-          { key: "project", done: false },
-          { key: "adAccount", done: false },
-          { key: "team", done: true },
-          { key: "kpi", done: false },
+          { key: "client", done: false, skipped: false, opened: false, remindedAt: null, reminders: 0 },
+          { key: "project", done: false, skipped: false, opened: false, remindedAt: null, reminders: 0 },
+          { key: "adAccount", done: false, skipped: false, opened: false, remindedAt: null, reminders: 0 },
+          { key: "team", done: true, skipped: false, opened: false, remindedAt: null, reminders: 0 },
+          { key: "kpi", done: false, skipped: false, opened: false, remindedAt: null, reminders: 0 },
         ],
       },
       lastActiveAt: null,
       firstAdmin: null,
     }]);
+  });
+
+  it("reports whether a step was opened and when its member was last reminded", async () => {
+    const { auth } = await signInAsPlatformAdmin();
+    const { membership } = await signInAs("Admin", { role: "ADMIN" });
+    const at = new Date("2026-12-05T10:00:00.000Z");
+    await prisma.onboardingStepOpen.create({ data: { membershipId: membership!.id, step: "client" } });
+    await prisma.onboardingReminder.create({ data: { membershipId: membership!.id, step: "project", lastSentAt: at, sentCount: 2 } });
+
+    const org = await currentOrg();
+
+    const res = await request(app).get(ORGANIZATIONS).set(auth);
+
+    const steps = res.body.find((row: { id: string }) => row.id === org.id).onboarding.steps;
+    expect(steps.find((step: { key: string }) => step.key === "client")).toMatchObject({ opened: true, remindedAt: null, reminders: 0 });
+    expect(steps.find((step: { key: string }) => step.key === "project")).toMatchObject({ opened: false, remindedAt: at.toISOString(), reminders: 2 });
   });
 
   it("lists a freshly added organization last, with no members and a pending first admin", async () => {

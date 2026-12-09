@@ -3,7 +3,8 @@ import { AppError } from "#shared/domain/index.js";
 import type { TransactionContext } from "#shared/application/index.js";
 import type { PrismaUnitOfWork } from "#shared/infrastructure/prisma-unit-of-work.js";
 import type { StepFacts } from "#modules/onboarding/index.js";
-import type { OrganizationRecord } from "../domain/organization.js";
+import type { OrganizationMember } from "../application/ports.js";
+import type { OrganizationRecord, StepTrail } from "../domain/organization.js";
 import type { NewOrganization, OrganizationChange, OrganizationRegistry } from "../application/ports.js";
 
 const summary = {
@@ -34,6 +35,8 @@ interface Measures {
   readonly invites: ReadonlyMap<string, number>;
   readonly staff: ReadonlyMap<string, number>;
   readonly telegramAdmins: ReadonlySet<string>;
+  readonly skippedSteps: ReadonlyMap<string, ReadonlySet<string>>;
+  readonly stepTrails: ReadonlyMap<string, ReadonlyMap<string, StepTrail>>;
   readonly lastActive: ReadonlyMap<string, Date>;
 }
 
@@ -59,6 +62,8 @@ function toRecord(row: SummaryRow, measures: Measures): OrganizationRecord {
     createdAt: row.createdAt,
     firstAdminInvitation: row.invites[0] ?? null,
     onboardingFacts: facts,
+    skippedSteps: measures.skippedSteps.get(row.id) ?? new Set(),
+    stepTrails: measures.stepTrails.get(row.id) ?? new Map(),
     lastActiveAt: measures.lastActive.get(row.id) ?? null,
   };
 }
@@ -74,7 +79,7 @@ export class PrismaOrganizationRegistry implements OrganizationRegistry {
   }
 
   private async measure(ids: readonly string[], now: Date): Promise<Measures> {
-    const [clients, projectRows, invites, members] = await Promise.all([
+    const [clients, projectRows, invites, members, skips, opens, reminders] = await Promise.all([
       this.prisma.client.groupBy({ by: ["orgId"], where: { orgId: { in: [...ids] } }, _count: { _all: true } }),
       this.prisma.$queryRaw<{ orgId: string; projects: number; adAccounts: number }[]>`
         SELECT c."org_id" AS "orgId",
@@ -105,7 +110,45 @@ export class PrismaOrganizationRegistry implements OrganizationRegistry {
           telegramLink: { select: { membershipId: true } },
         },
       }),
+      this.prisma.onboardingSkip.findMany({
+        where: { membership: { orgId: { in: [...ids] }, role: "ADMIN", status: "ACTIVE" } },
+        select: { step: true, membership: { select: { orgId: true } } },
+      }),
+      this.prisma.onboardingStepOpen.findMany({
+        where: { membership: { orgId: { in: [...ids] }, role: "ADMIN", status: "ACTIVE" } },
+        select: { step: true, membership: { select: { orgId: true } } },
+      }),
+      this.prisma.onboardingReminder.findMany({
+        where: { membership: { orgId: { in: [...ids] }, role: "ADMIN", status: "ACTIVE" } },
+        select: { step: true, lastSentAt: true, sentCount: true, membership: { select: { orgId: true } } },
+      }),
     ]);
+    const stepTrails = new Map<string, Map<string, StepTrail>>();
+    const trailOf = (orgId: string, step: string): StepTrail =>
+      stepTrails.get(orgId)?.get(step) ?? { opened: false, remindedAt: null, reminders: 0 };
+    const setTrail = (orgId: string, step: string, trail: StepTrail) => {
+      const steps = stepTrails.get(orgId) ?? new Map<string, StepTrail>();
+      steps.set(step, trail);
+      stepTrails.set(orgId, steps);
+    };
+    for (const open of opens) {
+      setTrail(open.membership.orgId, open.step, { ...trailOf(open.membership.orgId, open.step), opened: true });
+    }
+    for (const reminder of reminders) {
+      const orgId = reminder.membership.orgId;
+      const known = trailOf(orgId, reminder.step);
+      setTrail(orgId, reminder.step, {
+        ...known,
+        remindedAt: known.remindedAt && known.remindedAt > reminder.lastSentAt ? known.remindedAt : reminder.lastSentAt,
+        reminders: Math.max(known.reminders, reminder.sentCount),
+      });
+    }
+    const skippedSteps = new Map<string, Set<string>>();
+    for (const skip of skips) {
+      const steps = skippedSteps.get(skip.membership.orgId) ?? new Set<string>();
+      steps.add(skip.step);
+      skippedSteps.set(skip.membership.orgId, steps);
+    }
     const staff = new Map<string, number>();
     const telegramAdmins = new Set<string>();
     const lastActive = new Map<string, Date>();
@@ -122,6 +165,8 @@ export class PrismaOrganizationRegistry implements OrganizationRegistry {
       invites: new Map(invites.map((row) => [row.orgId, row._count._all])),
       staff,
       telegramAdmins,
+      skippedSteps,
+      stepTrails,
       lastActive,
     };
   }
@@ -140,6 +185,31 @@ export class PrismaOrganizationRegistry implements OrganizationRegistry {
   async findById(id: string, now: Date): Promise<OrganizationRecord | null> {
     const row = await this.prisma.organization.findUnique({ where: { id }, select: summary });
     return row ? (await this.records([row], now))[0]! : null;
+  }
+
+  async membersOf(id: string): Promise<OrganizationMember[]> {
+    const rows = await this.prisma.membership.findMany({
+      where: { orgId: id },
+      select: {
+        id: true,
+        role: true,
+        status: true,
+        user: { select: { name: true, email: true, login: true, lastActiveAt: true } },
+        telegramLink: { select: { membershipId: true } },
+      },
+    });
+    return rows
+      .map((row) => ({
+        membershipId: row.id,
+        name: row.user.name,
+        email: row.user.email,
+        login: row.user.login,
+        role: row.role,
+        status: row.status,
+        telegramLinked: row.telegramLink !== null,
+        lastActiveAt: row.user.lastActiveAt,
+      }))
+      .sort((a, b) => Number(b.role === "ADMIN") - Number(a.role === "ADMIN") || a.name.localeCompare(b.name));
   }
 
   async slugsStartingWith(base: string): Promise<string[]> {

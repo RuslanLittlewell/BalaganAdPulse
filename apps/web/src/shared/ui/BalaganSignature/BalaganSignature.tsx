@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type CSSProperties } from "react";
 import "./BalaganSignature.css";
 
 import { balaganGlyphs, balaganWidth } from "./balaganGlyphs.js";
@@ -13,7 +13,11 @@ const penStrokes: Record<string, string> = {
 
 const glyphScale = 354 / (balaganWidth + 160);
 
-export function BalaganSignature() {
+export interface BalaganSignatureProps {
+  width?: string;
+}
+
+export function BalaganSignature({ width }: BalaganSignatureProps) {
   const maskId = useId();
 
   return (
@@ -23,6 +27,7 @@ export function BalaganSignature() {
       role="img"
       aria-label="Balagan"
       className="balagan-signature text-foreground"
+      style={width ? { "--balagan-signature-width": width } as CSSProperties : undefined}
     >
       {balaganGlyphs.map(({ letter, x, d }, index) => (
         <g key={index} transform={`translate(${10 + x * glyphScale} 78) scale(${glyphScale} ${-glyphScale})`}>

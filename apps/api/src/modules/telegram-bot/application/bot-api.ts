@@ -28,8 +28,15 @@ export interface BotButton {
   readonly data: string;
 }
 
+export interface BotMediaFile {
+  readonly kind: "photo" | "video";
+  readonly name: string;
+  readonly bytes: Uint8Array;
+}
+
 export interface BotReply {
   readonly html: string;
+  readonly media?: BotMediaFile;
   readonly buttons?: readonly (readonly BotButton[])[];
   readonly menu?: readonly string[];
 }

@@ -59,6 +59,7 @@ const emails: MailMessage[] = [];
 const mailer = new SupportMailer({ send: async (message) => { emails.push(message); } }, "help@example.com");
 const notices = { replied: vi.fn(async () => undefined), read: vi.fn(async () => undefined) };
 const connections = createConnectionRegistry();
+const telegramRelay = vi.fn(async (_membershipId: string, _text: string) => undefined);
 
 const chat = createSupportChat({
   chat: new PrismaSupportChat(prisma),
@@ -74,6 +75,7 @@ const chat = createSupportChat({
   notices,
   mailbox: mailer,
   clock,
+  telegram: { relay: telegramRelay },
 });
 const frames = createSupportFrames({
   chat,
@@ -140,7 +142,7 @@ beforeEach(async () => {
   now = new Date("2026-12-04T10:00:00.000Z");
   topics.length = 0; posts.length = 0; emails.length = 0; documents.length = 0; stored.clear();
   failPosts = false; nextThread = 100; nextMessage = 1000;
-  notices.replied.mockClear(); notices.read.mockClear();
+  notices.replied.mockClear(); notices.read.mockClear(); telegramRelay.mockReset(); telegramRelay.mockResolvedValue(undefined);
   principals.clear();
   await start();
 });
@@ -314,6 +316,18 @@ describe("operator replies", () => {
     expect((await mirror.answer("support.message"))[0]).toMatchObject({ message: { author: "SUPPORT" } });
     expect(stranger.of("support.message")).toHaveLength(0);
     expect(notices.replied).toHaveBeenCalledWith(member.membership!.id);
+  });
+
+  it("are relayed to the member's Telegram chat, and a failing relay does not lose them", async () => {
+    const { member, window } = await conversationOf("Анна");
+
+    await operators(reply(100, "Проверяем"));
+    telegramRelay.mockRejectedValueOnce(new Error("Telegram is down"));
+    await operators(reply(100, "Ещё раз"));
+
+    expect(telegramRelay).toHaveBeenNthCalledWith(1, member.membership!.id, "Проверяем");
+    await window.answer("support.message");
+    await vi.waitFor(() => expect(window.of("support.message")).toHaveLength(2));
   });
 
   it("raise a notification even when the member has no open session", async () => {

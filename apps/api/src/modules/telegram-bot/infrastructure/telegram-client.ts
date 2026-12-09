@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { BotApi, BotChat, BotCommand, BotReply, BotUpdate } from "../application/bot-api.js";
+import type { BotApi, BotChat, BotMediaFile, BotCommand, BotReply, BotUpdate } from "../application/bot-api.js";
 import type { BotIdentity, VoiceFiles } from "../application/ports.js";
 
 const TELEGRAM_ORIGIN = "https://api.telegram.org";
@@ -124,7 +124,28 @@ export class TelegramClient implements BotApi, BotIdentity, VoiceFiles {
     return z.array(z.unknown()).parse(result).map(toUpdate).filter((each): each is BotUpdate => each !== null);
   }
 
+  private async upload(method: string, field: string, chatId: number, reply: BotReply, media: BotMediaFile): Promise<void> {
+    const form = new FormData();
+    form.set("chat_id", String(chatId));
+    form.set("caption", reply.html);
+    form.set("parse_mode", "HTML");
+    const markup = keyboardOf(reply);
+    if (markup) form.set("reply_markup", JSON.stringify(markup));
+    form.set(field, new Blob([media.bytes as BlobPart]), media.name);
+    const response = await this.fetcher(`${TELEGRAM_ORIGIN}/bot${this.token}/${method}`, {
+      method: "POST", body: form, redirect: "error", signal: AbortSignal.timeout(this.requestTimeoutMs * 4),
+    });
+    const parsed = envelope.safeParse(await response.json().catch(() => null));
+    if (!parsed.success) throw new TelegramApiError(method, response.status, "unreadable answer");
+    if (!parsed.data.ok) throw new TelegramApiError(method, response.status, parsed.data.description ?? "not ok");
+  }
+
   async sendMessage(chatId: number, reply: BotReply): Promise<void> {
+    if (reply.media) {
+      const photo = reply.media.kind === "photo";
+      await this.upload(photo ? "sendPhoto" : "sendVideo", photo ? "photo" : "video", chatId, reply, reply.media);
+      return;
+    }
     await this.call("sendMessage", {
       chat_id: chatId, text: reply.html, parse_mode: "HTML",
       link_preview_options: { is_disabled: true }, reply_markup: keyboardOf(reply),

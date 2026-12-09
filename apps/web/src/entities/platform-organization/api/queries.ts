@@ -11,6 +11,14 @@ export function usePlatformOrganizations() {
   return useQuery({ queryKey: PLATFORM_ORGANIZATIONS_KEY, queryFn: platformOrganizationsApi.list });
 }
 
+export function useOrganizationMembers(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...PLATFORM_ORGANIZATIONS_KEY, id, "members"],
+    queryFn: () => platformOrganizationsApi.members(id),
+    enabled,
+  });
+}
+
 export function useCreateOrganization() {
   const queryClient = useQueryClient();
   return useMutation({

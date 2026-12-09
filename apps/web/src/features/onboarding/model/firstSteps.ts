@@ -15,7 +15,7 @@ export const useFirstStepsDialog = create<FirstStepsDialogState>()((set) => ({
 }));
 
 export const remainingSteps = (onboarding: Onboarding | undefined) =>
-  onboarding == null || onboarding.hidden ? 0 : onboarding.steps.filter((step) => !step.done).length;
+  onboarding == null || onboarding.hidden ? 0 : onboarding.steps.filter((step) => !step.done && !step.skipped).length;
 
 export function useFirstSteps() {
   const { organization, platformAdmin, role } = useAuth();

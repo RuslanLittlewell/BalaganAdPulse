@@ -39,6 +39,7 @@ const memberPort: TelegramMembers = {
 function linksFake() {
   const tokens = new Map<string, { membershipId: string; expiresAt: Date }>();
   const chats = new Map<number, { membershipId: string; username: string | null; linkedAt: Date; notifications: boolean }>();
+  const supportLimits = new Map<number, Date | null>();
   const links: TelegramLinks = {
     find: async (membershipId) => {
       const link = [...chats.values()].find((each) => each.membershipId === membershipId);
@@ -63,6 +64,12 @@ function linksFake() {
     chatFor: async (membershipId) => {
       const entry = [...chats].find(([, link]) => link.membershipId === membershipId && link.notifications);
       return entry ? entry[0] : null;
+    },
+    supportUntil: async (chatId) => supportLimits.get(chatId) ?? null,
+    setSupportUntil: async (chatId, until) => { supportLimits.set(chatId, until); },
+    supportChatOf: async (membershipId, now) => {
+      const entry = [...chats].find(([id, link]) => link.membershipId === membershipId && (supportLimits.get(id) ?? now) > now);
+      return entry && supportLimits.get(entry[0]) ? entry[0] : null;
     },
     setNotifications: async (membershipId, on) => {
       const link = [...chats.values()].find((each) => each.membershipId === membershipId);
@@ -120,8 +127,8 @@ describe("linking a Telegram chat", () => {
     const { useCases } = setup();
     await useCases.issueLink(admin);
 
-    expect(await useCases.redeem("token-1", { id: CHAT, username: "anna_t" })).toBe(true);
-    expect(await useCases.redeem("token-1", { id: 2002, username: null })).toBe(false);
+    expect(await useCases.redeem("token-1", { id: CHAT, username: "anna_t" })).toEqual({ role: "ADMIN" });
+    expect(await useCases.redeem("token-1", { id: 2002, username: null })).toBeNull();
     expect(await useCases.status(admin)).toEqual({
       available: true, linked: true, username: "anna_t", linkedAt: NOW, notifications: true,
     });
@@ -133,10 +140,10 @@ describe("linking a Telegram chat", () => {
     await useCases.issueLink(admin);
     await useCases.issueLink(admin);
 
-    expect(await useCases.redeem("token-1", { id: CHAT, username: null })).toBe(false);
+    expect(await useCases.redeem("token-1", { id: CHAT, username: null })).toBeNull();
     now = new Date(NOW.getTime() + LINK_TOKEN_TTL_MS);
-    expect(await useCases.redeem("token-2", { id: CHAT, username: null })).toBe(false);
-    expect(await useCases.redeem("", { id: CHAT, username: null })).toBe(false);
+    expect(await useCases.redeem("token-2", { id: CHAT, username: null })).toBeNull();
+    expect(await useCases.redeem("", { id: CHAT, username: null })).toBeNull();
   });
 
   it("unlinks the member", async () => {

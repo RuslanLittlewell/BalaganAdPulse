@@ -82,6 +82,9 @@ model Membership {
   access             ClientAccess[]
   partnerCampaigns   PartnerCampaign[]
   partnerIntakeKey   PartnerIntakeKey?
+  onboardingSkips     OnboardingSkip[]
+  onboardingOpens     OnboardingStepOpen[]
+  onboardingReminders OnboardingReminder[]
   clientAccount      ClientAccount?
   auditEvents        AuditEvent[]
   supportConversation SupportConversation? @relation("SupportConversationMember")
@@ -151,4 +154,35 @@ model PartnerIntakeKey {
   rotatedAt    DateTime?  @map("rotated_at")
 
   @@map("partner_intake_key")
+}
+
+model OnboardingSkip {
+  membershipId String     @map("membership_id")
+  membership   Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  step         String     @db.VarChar(32)
+  createdAt    DateTime   @default(now()) @map("created_at")
+
+  @@id([membershipId, step])
+  @@map("onboarding_skip")
+}
+
+model OnboardingStepOpen {
+  membershipId String     @map("membership_id")
+  membership   Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  step         String     @db.VarChar(32)
+  openedAt     DateTime   @default(now()) @map("opened_at")
+
+  @@id([membershipId, step])
+  @@map("onboarding_step_open")
+}
+
+model OnboardingReminder {
+  membershipId String     @map("membership_id")
+  membership   Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  step         String     @db.VarChar(32)
+  lastSentAt   DateTime   @map("last_sent_at")
+  sentCount    Int        @map("sent_count")
+
+  @@id([membershipId, step])
+  @@map("onboarding_reminder")
 }

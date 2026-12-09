@@ -105,6 +105,7 @@ export interface ApiContainer {
   readonly telegramPoller: TelegramPoller;
   readonly supportPoller: SupportPoller;
   readonly supportWorker: SupportPoller;
+  readonly onboardingWorker: SupportPoller;
   readonly receiveFrame: (connection: Connection, frame: unknown) => void;
   readonly connections: ConnectionRegistry;
   readonly presence: PresenceRegistry;
@@ -158,8 +159,13 @@ export function createContainer(): ApiContainer {
     openAccount: identity.openAccount,
     openTrialOrganization: platform.openTrialOrganization,
   });
-  const support = wireSupport(kernel, { notices: notices.supportNotices, actors: people.members });
-  const onboarding = wireOnboarding(kernel, { telegram: telegram.telegramLinks });
+  const support = wireSupport(kernel, {
+    notices: notices.supportNotices,
+    actors: people.members,
+    telegram: { relay: telegram.supportRelay },
+  });
+  telegram.supportDesk.desk = support.supportChat;
+  const onboarding = wireOnboarding(kernel, { telegram: telegram.telegramLinks, reminders: telegram.reminderChannel });
 
   return {
     documentationRouter: config.documentation ? createDocumentationRouter(apiDocument()) : Router(),
@@ -168,6 +174,7 @@ export function createContainer(): ApiContainer {
     supportRouter: support.supportRouter,
     supportPoller: support.supportPoller,
     supportWorker: support.supportWorker,
+    onboardingWorker: onboarding.onboardingWorker,
     receiveFrame: support.receiveFrame,
     onboardingRouter: onboarding.onboardingRouter,
     auditRouter: createAuditRouter(kernel.auditReader),

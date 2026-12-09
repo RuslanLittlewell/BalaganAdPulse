@@ -511,6 +511,11 @@ export const ru = {
   "platform.firstAdmin.PENDING": "Ожидает регистрации",
   "platform.firstAdmin.ACCEPTED": "Зарегистрирован",
   "platform.firstAdmin.none": "—",
+  "platform.members.list": "Сотрудники организации",
+  "platform.members.empty": "В организации нет сотрудников",
+  "platform.members.error": "Не удалось загрузить сотрудников",
+  "platform.members.status.ACTIVE": "Активен",
+  "platform.members.status.SUSPENDED": "Заблокирован",
   "platform.copyLink": "Скопировать ссылку регистрации",
   "platform.form.createTitle": "Новая организация",
   "platform.form.editTitle": "Организация",
@@ -542,9 +547,12 @@ export const ru = {
   "platform.status.failed": "Не удалось изменить статус организации",
   "onboarding.welcome.title": "Добро пожаловать в Balagan BI",
   "onboarding.welcome.ADMIN":
-    "Здесь собираются расходы, заявки и результаты рекламы всех ваших клиентов. Чтобы появились первые цифры, добавьте клиента, создайте проект и подключите рекламный кабинет. Список первых шагов ждёт в левом меню.",
+    "Это единое окно для управления проектами вашего агентства. Настроить его под себя легко: подсказки на экране покажут, что делать по шагам, а список шагов всегда под рукой в разделе «Первые шаги» в левом меню.\n\nНо сначала важно подключить бота в Telegram.\n\nЭто ваш бот-ассистент: через него можно создавать задачи прямо в Telegram, он будет напоминать о делах и поможет пройти онбординг.",
   "onboarding.welcome.MANAGER":
-    "Здесь ваши проекты и всё, что по ним происходит: показатели рекламы, заявки и задачи. Пара первых шагов ждёт в левом меню.",
+    "Здесь ваши проекты и всё, что по ним происходит: показатели рекламы, заявки и задачи. Пара первых шагов ждёт в левом меню.\n\nПодключите бота в Telegram: он присылает уведомления по задачам и позволяет ставить их прямо из мессенджера.",
+  "onboarding.welcome.telegramConnect": "Подключить Telegram",
+  "onboarding.welcome.telegramNone": "У меня нет",
+  "onboarding.welcome.telegramLinked": "Telegram подключён",
   "onboarding.welcome.GUEST":
     "Вам открыт доступ к проектам, которыми с вами поделились: их показатели и отчёты.",
   "onboarding.welcome.CLIENT":
@@ -555,8 +563,11 @@ export const ru = {
   "onboarding.welcome.close": "Понятно",
   "onboarding.steps": "Первые шаги",
   "onboarding.of": "из",
+  "platform.onboarding.reminded": "Уведомлён",
   "onboarding.progress": "Сделано",
   "onboarding.skip": "Пропустить",
+  "onboarding.skipAll": "Пропустить всё",
+  "onboarding.skipped": "Пропущено, можно выполнить позже",
   "onboarding.done": "Готово",
   "onboarding.locked": "Сначала выполните предыдущий шаг",
   "onboarding.step.client": "Добавить клиента",

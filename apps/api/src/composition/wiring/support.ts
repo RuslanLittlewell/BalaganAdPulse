@@ -29,7 +29,11 @@ export interface SupportPoller {
 
 export function wireSupport(
   { mail, clock, connections }: Kernel,
-  { notices, actors }: { notices: SupportNotices; actors: ActorResolutionPort },
+  { notices, actors, telegram: member }: {
+    notices: SupportNotices;
+    actors: ActorResolutionPort;
+    telegram: { relay(membershipId: string, text: string): Promise<void> };
+  },
 ) {
   const mailer = new SupportMailer(mail, config.supportEmail);
   const settings = config.supportChat;
@@ -49,6 +53,7 @@ export function wireSupport(
     notices,
     mailbox: mailer,
     clock,
+    telegram: member,
   });
   const support = createSupportUseCases({
     chatAvailable: chat.available,
@@ -65,6 +70,7 @@ export function wireSupport(
     ? createUpdatePoller({ api: telegram, handle: createOperatorUpdates(chat, settings.chatId) })
     : IDLE;
   return {
+    supportChat: chat,
     supportRouter: createSupportRouter(support, chat),
     receiveFrame: frames.receive,
     supportPoller,

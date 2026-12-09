@@ -4,6 +4,7 @@ model TelegramLink {
   username      String?
   linkedAt      DateTime @default(now()) @map("linked_at")
   notifications Boolean  @default(true)
+  supportUntil  DateTime? @map("support_until")
 
   membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
 

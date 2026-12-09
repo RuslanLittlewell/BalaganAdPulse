@@ -90,6 +90,37 @@ describe("the Telegram Bot API client", () => {
     });
   });
 
+  it("uploads a photo with its caption and buttons as a multipart form", async () => {
+    const fetcher = vi.fn(async () => ok({}));
+
+    await new TelegramClient(TOKEN, fetcher).sendMessage(55, {
+      html: "Подсказка",
+      buttons: [[{ text: "Да", data: "yes" }]],
+      media: { kind: "photo", name: "hint.png", bytes: new Uint8Array([1, 2, 3]) },
+    });
+
+    const { url, body } = callOf(fetcher);
+    expect(url).toBe(`https://api.telegram.org/bot${TOKEN}/sendPhoto`);
+    expect(body).toBeInstanceOf(FormData);
+    expect(body.get("chat_id")).toBe("55");
+    expect(body.get("caption")).toBe("Подсказка");
+    expect((body.get("photo") as File).name).toBe("hint.png");
+    expect(JSON.parse(body.get("reply_markup") as string)).toEqual({
+      inline_keyboard: [[{ text: "Да", callback_data: "yes" }]],
+    });
+  });
+
+  it("uploads a video through sendVideo", async () => {
+    const fetcher = vi.fn(async () => ok({}));
+
+    await new TelegramClient(TOKEN, fetcher).sendMessage(55, {
+      html: "Видео", media: { kind: "video", name: "a.mp4", bytes: new Uint8Array([1]) },
+    });
+
+    expect(callOf(fetcher).url).toBe(`https://api.telegram.org/bot${TOKEN}/sendVideo`);
+    expect(callOf(fetcher).body.get("video")).toBeInstanceOf(Blob);
+  });
+
   it("lists the bot's commands", async () => {
     const fetcher = vi.fn(async () => ok(true));
 

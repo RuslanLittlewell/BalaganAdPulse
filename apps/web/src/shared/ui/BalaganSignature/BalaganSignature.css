@@ -1,6 +1,6 @@
 .balagan-signature {
   display: block;
-  width: min(390px, 85vw);
+  width: var(--balagan-signature-width, min(390px, 85vw));
   height: auto;
   overflow: visible;
 }

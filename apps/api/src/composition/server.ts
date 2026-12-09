@@ -33,6 +33,7 @@ container.doneArchiveWorker.start();
 container.telegramPoller.start();
 container.supportPoller.start();
 container.supportWorker.start();
+container.onboardingWorker.start();
 
 const presenceSweep = setInterval(() => { container.sweepPresence(); }, PRESENCE_SWEEP_MS);
 
@@ -55,6 +56,7 @@ const shutdown = createShutdown({
       container.telegramPoller.stop(),
       container.supportPoller.stop(),
       container.supportWorker.stop(),
+      container.onboardingWorker.stop(),
     ]);
     await prisma.$disconnect();
   },

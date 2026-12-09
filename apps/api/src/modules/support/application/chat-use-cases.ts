@@ -175,6 +175,9 @@ export function createSupportChat(d: ChatDependencies) {
       if (!stored) return;
       d.line.deliver(stored.conversation.userId, { kind: "support.message", message: stored.message });
       await d.notices.replied(stored.conversation.membershipId);
+      await d.telegram?.relay(stored.conversation.membershipId, input.text).catch((error: unknown) => {
+        console.error("Failed to relay a support reply to Telegram:", error instanceof Error ? error.message : error);
+      });
     },
 
     async operatorClosed(threadId: number): Promise<void> {

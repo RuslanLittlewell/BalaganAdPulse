@@ -133,6 +133,9 @@ export class PrismaIntegrationRepository implements IntegrationRepository {
       data: { leadsQueuedAt: now },
     });
   }
+  async rename(context: TransactionContext, id: string, name: string | null) {
+    await this.unitOfWork.clientFor(context).projectIntegration.update({ where: { id }, data: { name } });
+  }
   async setLeadsEnabled(id: string, enabled: boolean, now: Date) {
     await this.prisma.projectIntegration.update({
       where: { id },

@@ -193,6 +193,8 @@ const READINGS: readonly [RegExp, Reading][] = [
     () => ({ subject: t("activity.subject.googleAdsAccount"), name: null, detail: t("activity.detail.signInRenewed") })],
   [/^Disconnected Google Ads account$/,
     () => ({ subject: t("activity.subject.googleAdsAccount"), name: null, detail: t("activity.detail.disconnected") })],
+  [/^Renamed advertising account “(.*)” to “(.*)”$/,
+    ([, from, to]) => ({ subject: t("activity.subject.adAccount"), name: from!, detail: `${t("activity.detail.renamedTo")} ${quoted(to!)}` })],
   [/^Replaced Meta advertising account credentials$/,
     () => ({ subject: t("activity.subject.metaAccount"), name: null, detail: t("activity.detail.credentialsReplaced") })],
   [/^Connected Search Console site (.+)$/,

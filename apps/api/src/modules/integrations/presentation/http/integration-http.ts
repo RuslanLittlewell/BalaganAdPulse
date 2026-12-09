@@ -8,7 +8,12 @@ const connectionSchema = z.object({
   token: z.string().trim().min(1).max(8192).regex(/^\S+$/),
 });
 
-const settingsSchema = z.object({ leadsEnabled: z.boolean() });
+const settingsSchema = z
+  .object({
+    leadsEnabled: z.boolean().optional(),
+    name: z.string().trim().max(60).nullable().transform((value) => (value ? value : null)).optional(),
+  })
+  .refine((value) => value.leadsEnabled !== undefined || value.name !== undefined, "Nothing to change");
 const newConnectionSchema = connectionSchema.extend({ leadsEnabled: z.boolean().optional() });
 
 export function createIntegrationRouter(service: ReturnType<typeof createIntegrationUseCases>, addSignIns: (router: Router) => void) {
@@ -21,7 +26,7 @@ export function createIntegrationRouter(service: ReturnType<typeof createIntegra
   addSignIns(router);
   router.post("/:id/integrations/meta", async (req, res) => { res.status(201).json(await service.connect(req.actor!, req.params.id, newConnectionSchema.parse(req.body))); });
   router.put("/:id/integrations/:integrationId", async (req, res) => { res.json(await service.replace(req.actor!, req.params.id, req.params.integrationId, connectionSchema.parse(req.body))); });
-  router.patch("/:id/integrations/:integrationId", async (req, res) => { res.json(await service.setLeadsEnabled(req.actor!, req.params.id, req.params.integrationId, settingsSchema.parse(req.body).leadsEnabled)); });
+  router.patch("/:id/integrations/:integrationId", async (req, res) => { res.json(await service.update(req.actor!, req.params.id, req.params.integrationId, settingsSchema.parse(req.body))); });
   router.delete("/:id/integrations/:integrationId", async (req, res) => { await service.disconnect(req.actor!, req.params.id, req.params.integrationId); res.status(204).send(); });
   router.post("/:id/integrations/:integrationId/sync", async (req, res) => { res.status(202).json(await service.sync(req.actor!, req.params.id, req.params.integrationId)); });
   return router;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PlusIcon } from "lucide-react";
 import { ApiError, formatDateTime, http } from "@/shared/lib/index.js";
 import { t } from "@/shared/config/index.js";
@@ -31,6 +31,7 @@ import { tariffRefusal } from "@/entities/tariff/index.js";
 export interface Connection {
   id: string;
   provider: "META" | "GOOGLE" | "YANDEX";
+  name: string | null;
   accountId: string;
   currency: string;
   timezone: string;
@@ -88,6 +89,17 @@ const failureOf = (error: unknown) => {
     : undefined;
   return failureText(code);
 };
+
+export function useRenameIntegration(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) =>
+      http.patch<Connection>(`${integrationsPath(projectId)}/${id}`, { name }),
+    onSuccess: (saved) =>
+      queryClient.setQueryData<Connection[]>(integrationsKey(projectId), (list) =>
+        list?.map((item) => (item.id === saved.id ? saved : item))),
+  });
+}
 
 export function useIntegrations(projectId: string, enabled = true) {
   return useQuery({

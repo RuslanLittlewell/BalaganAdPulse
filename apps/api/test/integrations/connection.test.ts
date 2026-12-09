@@ -171,6 +171,32 @@ it("switches a connection's lead import off and on", async () => {
   expect(on.body.leadsEnabled).toBe(true);
   expect((await prisma.projectIntegration.findUniqueOrThrow({ where: { id: created.id } })).leadsQueuedAt).not.toBeNull();
 });
+it("renames a connection, trims the name, and clears it with an empty one", async () => {
+  const { body: created } = await connect({ accountId: "123", token });
+  expect(created.name).toBeNull();
+
+  const named = await request(app).patch(one(created.id)).set(auth).send({ name: "  Арена Авто  " });
+  expect(named.status).toBe(200);
+  expect(named.body).toMatchObject({ name: "Арена Авто" });
+  expect((await request(app).get(list()).set(auth)).body[0].name).toBe("Арена Авто");
+
+  const cleared = await request(app).patch(one(created.id)).set(auth).send({ name: "" });
+  expect(cleared.body.name).toBeNull();
+
+  const summaries = (await prisma.auditEvent.findMany({ orderBy: { createdAt: "asc" } })).map((event) => event.summary);
+  expect(summaries).toContain("Renamed advertising account “Meta · 123” to “Арена Авто”");
+  expect(summaries).toContain("Renamed advertising account “Арена Авто” to “Meta · 123”");
+});
+it("refuses a name past 60 characters, an empty change, and a rename by a guest", async () => {
+  const { body: created } = await connect({ accountId: "123", token });
+  const guest = await signInAs("Guest", { role: "GUEST" });
+  await grantAccess(guest.membership!.id, clientId);
+
+  expect((await request(app).patch(one(created.id)).set(auth).send({ name: "я".repeat(61) })).status).toBe(400);
+  expect((await request(app).patch(one(created.id)).set(auth).send({})).status).toBe(400);
+  expect((await request(app).patch(one(created.id)).set(guest.auth).send({ name: "x" })).status).toBe(403);
+  expect((await prisma.projectIntegration.findUniqueOrThrow({ where: { id: created.id } })).name).toBeNull();
+});
 it("adds a connection with lead import on when asked, and off otherwise", async () => {
   const on = await request(app).post(`${list()}/meta`).set(auth).send({ accountId: "123", token, leadsEnabled: true });
   expect(on.status).toBe(201);

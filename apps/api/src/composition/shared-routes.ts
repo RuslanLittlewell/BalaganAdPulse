@@ -33,6 +33,7 @@ export const SHARED_READS: readonly SharedRead[] = [
   { source: "kpi", path: "/campaigns/:id/kpi" },
   { source: "summary-tiles", path: "/projects/:id/summary-tiles" },
   { source: "leads", path: "/boards/:boardKey/stage-counts", module: "CRM" },
+  { source: "leads", path: "/boards/:boardKey/columns", module: "CRM" },
   { source: "seo", path: "/:id/seo/sites" },
   { source: "seo", path: "/:id/seo/sites/:siteId/traffic" },
   { source: "seo", path: "/:id/seo/sites/:siteId/search" },

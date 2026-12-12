@@ -94,6 +94,7 @@ async function concreteReads(seeded: Seeded): Promise<Map<string, string>> {
     ["/campaigns/:id/kpi", `/campaigns/${c}/kpi`],
     ["/projects/:id/summary-tiles", `/projects/${p}/summary-tiles`],
     ["/crm/boards/:boardKey/stage-counts", `/crm/boards/${p}/stage-counts?${RANGE}`],
+    ["/crm/boards/:boardKey/columns", `/crm/boards/${p}/columns`],
     ["/projects/:id/seo/sites", `/projects/${p}/seo/sites`],
     ["/projects/:id/seo/sites/:siteId/traffic", `/projects/${p}/seo/sites/${s}/traffic?${RANGE}`],
     ["/projects/:id/seo/sites/:siteId/search", `/projects/${p}/seo/sites/${s}/search?${RANGE}`],
@@ -139,6 +140,7 @@ describe("opening a share link", () => {
 
     expect((await viaLink("")).body.modules).toEqual(["DASHBOARD", "PROJECTS"]);
     expect((await viaLink(`/crm/boards/${shared.projectId}/stage-counts?${RANGE}`)).status).toBe(404);
+    expect((await viaLink(`/crm/boards/${shared.projectId}/columns`)).status).toBe(404);
   });
 
   it("tells search engines to keep away, also when the link is dead", async () => {

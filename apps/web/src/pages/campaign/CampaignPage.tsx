@@ -29,14 +29,13 @@ import { tilesOf, useSummaryTiles, type SummaryAccount, type SummaryTile } from 
 import { PeriodControl, compareRange, usePeriod } from "@/features/period/index.js";
 import { useCan } from "@/features/permissions/index.js";
 import { useModuleEnabled } from "@/features/auth/index.js";
-import { crmTotalsOf, useBoardStageCounts, useProjectCrmFigures, type StageCounts } from "@/entities/lead/index.js";
+import { crmTotalsOf, useBoardStageCounts, useLeadColumns, useProjectCrmFigures, type BoardCounts } from "@/entities/lead/index.js";
 import { usePreviewMode } from "@/features/preview-mode/index.js";
 import { PerformanceSummary } from "@/widgets/agency-overview/index.js";
 import { DailyChart } from "@/widgets/campaign-overview/index.js";
 import {
-  CAMPAIGN_LEAD_STAGES,
-  crmStageColumns,
-  crmStageFigures,
+  crmBoardColumns,
+  crmBoardFigures,
   PerformanceColumns,
   PerformanceTable,
   resultTypeColumns,
@@ -82,6 +81,7 @@ export function CampaignPage({ project }: { project?: Project } = {}) {
   const days = useCampaignDaily(campaignId, range);
   const adSets = useAdSets(campaignId, range);
   const countsLeads = useModuleEnabled("CRM");
+  const boardColumns = useLeadColumns(countsLeads ? projectId ?? undefined : undefined);
   const stageCounts = useBoardStageCounts(projectId ?? undefined, range, { enabled: countsLeads });
   const crmFigures = useProjectCrmFigures(range, { enabled: countsLeads });
   const previousCrmFigures = useProjectCrmFigures(compared ?? range, { enabled: countsLeads });
@@ -113,8 +113,8 @@ export function CampaignPage({ project }: { project?: Project } = {}) {
     (stageCounts.data?.adSets ?? []).map((counts) => [counts.adSetId, counts]),
   );
   const countsByAd = new Map((stageCounts.data?.ads ?? []).map((counts) => [counts.adId, counts]));
-  const stageFigures = (counts: StageCounts | undefined) =>
-    countsLeads ? crmStageFigures([counts], CAMPAIGN_LEAD_STAGES) : {};
+  const stageFigures = (counts: BoardCounts | undefined, spend: number) =>
+    countsLeads ? crmBoardFigures([counts], boardColumns.data, spend) : {};
 
   const allAdSets = adSets.data ?? [];
   const listedAds = (adSetId: string) => runningFirst(adsBySet.get(adSetId) ?? [], runningOnly);
@@ -125,7 +125,7 @@ export function CampaignPage({ project }: { project?: Project } = {}) {
       : "ad-sets",
     inheritFrom: "ad-sets",
     extraColumns: countsLeads
-      ? [...resultTypeColumns(offeredTypes), ...crmStageColumns(CAMPAIGN_LEAD_STAGES)]
+      ? [...resultTypeColumns(offeredTypes), ...crmBoardColumns(boardColumns.data)]
       : resultTypeColumns(offeredTypes),
   };
   const rows: PerformanceRow[] = runningFirst(allAdSets, runningOnly).map((adSet) => ({
@@ -137,7 +137,7 @@ export function CampaignPage({ project }: { project?: Project } = {}) {
     performance: adSet.performance,
     extra: {
       ...resultTypeFiguresOf(adSet.performance, offeredTypes),
-      ...stageFigures(countsByAdSet.get(adSet.id)),
+      ...stageFigures(countsByAdSet.get(adSet.id), adSet.performance.spend),
     },
     expandable: true,
     children: listedAds(adSet.id).map((ad) => ({
@@ -147,7 +147,7 @@ export function CampaignPage({ project }: { project?: Project } = {}) {
       performance: ad.performance,
       extra: {
         ...resultTypeFiguresOf(ad.performance, offeredTypes),
-        ...stageFigures(countsByAd.get(ad.id)),
+        ...stageFigures(countsByAd.get(ad.id), ad.performance.spend),
       },
     })),
   }));

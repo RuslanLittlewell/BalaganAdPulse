@@ -14,6 +14,7 @@ export {
 } from "./api/api.js";
 export type {
   BoardCapabilities,
+  BoardCounts,
   BoardStageCounts,
   CustomChangeValue,
   CustomValue,

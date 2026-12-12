@@ -180,7 +180,7 @@ describe('importing leads', () => {
 
     const res = await request(app).get(`/api/crm/boards/${projectId}/stage-counts?from=2026-09-01&to=2026-09-30`).set(admin.auth);
 
-    expect(res.body.campaigns).toEqual([{ campaignId: oh, NEW: 0, QUALIFIED: 1, TARGET: 0, PROPOSAL: 0 }]);
+    expect(res.body.campaigns).toEqual([{ campaignId: oh, NEW: 0, QUALIFIED: 1, TARGET: 0, PROPOSAL: 0, columns: {} }]);
   });
 
   it('places a status in the board’s own column or the column picked for it, on top of the leads there', async () => {

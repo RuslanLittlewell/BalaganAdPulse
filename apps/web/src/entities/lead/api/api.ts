@@ -36,10 +36,12 @@ export type StageCounts = Record<LeadStage, number>;
 
 export type ProjectStageCounts = { projectId: string } & StageCounts;
 
+export type BoardCounts = StageCounts & { columns: Record<string, number> };
+
 export interface BoardStageCounts {
-  campaigns: ({ campaignId: string } & StageCounts)[];
-  adSets: ({ adSetId: string } & StageCounts)[];
-  ads: ({ adId: string } & StageCounts)[];
+  campaigns: ({ campaignId: string } & BoardCounts)[];
+  adSets: ({ adSetId: string } & BoardCounts)[];
+  ads: ({ adId: string } & BoardCounts)[];
 }
 
 export interface CountingPeriod {

@@ -65,7 +65,7 @@ function seedLead({ stage = "NEW", project = projectId, campaign = campaignId, a
   });
 }
 
-const ZERO = { NEW: 0, QUALIFIED: 0, TARGET: 0, PROPOSAL: 0 };
+const ZERO = { NEW: 0, QUALIFIED: 0, TARGET: 0, PROPOSAL: 0, columns: {} };
 
 describe("period lead counts per campaign, ad set and ad", () => {
   it("groups the board's leads by campaign, by the ad set of their ad and by ad", async () => {
@@ -102,9 +102,39 @@ describe("period lead counts per campaign, ad set and ad", () => {
     expect((await counts()).body).toEqual({ campaigns: [], adSets: [], ads: [] });
   });
 
-  it("leaves out leads in custom columns", async () => {
+  it("counts a lead of a custom column under the column's id", async () => {
     const column = await prisma.leadColumn.create({ data: { orgId, projectId, name: "Встреча", position: 0 } });
     await seedLead({ stage: null, columnId: column.id, ad: firstAdId });
+    await seedLead({ stage: null, columnId: column.id, ad: secondAdId });
+    await seedLead({ stage: "PROPOSAL", ad: firstAdId });
+
+    const body = (await counts()).body;
+
+    expect(body.campaigns).toEqual([{ campaignId, ...ZERO, PROPOSAL: 1, columns: { [column.id]: 2 } }]);
+    expect(body.adSets).toEqual([{ adSetId: moscowId, ...ZERO, PROPOSAL: 1, columns: { [column.id]: 2 } }]);
+    expect(body.ads.find(({ adId }: { adId: string }) => adId === firstAdId)).toEqual({ adId: firstAdId, ...ZERO, PROPOSAL: 1, columns: { [column.id]: 1 } });
+    expect(body.ads.find(({ adId }: { adId: string }) => adId === secondAdId)).toEqual({ adId: secondAdId, ...ZERO, columns: { [column.id]: 1 } });
+  });
+
+  it("counts a lead moved into a custom column there and no longer in its stage", async () => {
+    const column = await prisma.leadColumn.create({ data: { orgId, projectId, name: "Встреча", position: 0 } });
+    const lead = await seedLead({ stage: "TARGET", ad: firstAdId });
+    await request(app).patch(`/api/crm/boards/${projectId}/leads/${lead.id}/move`).set(auth)
+      .send({ stage: column.id, position: 0 }).expect(200);
+
+    expect((await counts()).body.campaigns).toEqual([{ campaignId, ...ZERO, columns: { [column.id]: 1 } }]);
+  });
+
+  it("counts custom column leads inside the range only", async () => {
+    const column = await prisma.leadColumn.create({ data: { orgId, projectId, name: "Встреча", position: 0 } });
+    await seedLead({ stage: null, columnId: column.id, createdAt: "2026-08-31T23:59:59Z" });
+
+    expect((await counts()).body).toEqual({ campaigns: [], adSets: [], ads: [] });
+  });
+
+  it("counts a custom column lead without a campaign nowhere", async () => {
+    const column = await prisma.leadColumn.create({ data: { orgId, projectId, name: "Встреча", position: 0 } });
+    await seedLead({ stage: null, columnId: column.id, campaign: null });
 
     expect((await counts()).body).toEqual({ campaigns: [], adSets: [], ads: [] });
   });
@@ -156,9 +186,9 @@ describe("period lead counts per campaign, ad set and ad", () => {
 
     const body = (await counts()).body;
 
-    expect(Object.keys(body.campaigns[0]).sort()).toEqual(["NEW", "PROPOSAL", "QUALIFIED", "TARGET", "campaignId"]);
-    expect(Object.keys(body.adSets[0]).sort()).toEqual(["NEW", "PROPOSAL", "QUALIFIED", "TARGET", "adSetId"]);
-    expect(Object.keys(body.ads[0]).sort()).toEqual(["NEW", "PROPOSAL", "QUALIFIED", "TARGET", "adId"]);
+    expect(Object.keys(body.campaigns[0]).sort()).toEqual(["NEW", "PROPOSAL", "QUALIFIED", "TARGET", "campaignId", "columns"]);
+    expect(Object.keys(body.adSets[0]).sort()).toEqual(["NEW", "PROPOSAL", "QUALIFIED", "TARGET", "adSetId", "columns"]);
+    expect(Object.keys(body.ads[0]).sort()).toEqual(["NEW", "PROPOSAL", "QUALIFIED", "TARGET", "adId", "columns"]);
   });
 
   it.each([

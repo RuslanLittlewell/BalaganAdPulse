@@ -711,6 +711,8 @@ export const en = {
   "table.group.leads": "Leads",
   "table.group.quality": "Quality · CRM",
   "table.group.sales": "Sales · CRM",
+  "table.group.stages": "CRM stages",
+  "crm.column.cost": "Cost: {name}",
   "table.minimumColumns": "At least 2 columns",
   "channel.META": "Meta",
   "channel.GOOGLE": "Google Ads",

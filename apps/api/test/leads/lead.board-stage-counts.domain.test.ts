@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { foldBoardStageCounts, type StageGroup } from "../../src/modules/leads/domain/lead.js";
 
-const ZERO = { NEW: 0, QUALIFIED: 0, TARGET: 0, PROPOSAL: 0 };
+const ZERO = { NEW: 0, QUALIFIED: 0, TARGET: 0, PROPOSAL: 0, columns: {} };
 
 describe("folding stage groups into campaign, ad set and ad counts", () => {
   it("sums the ads of one ad set and keeps a lead without an ad on its campaign", () => {
@@ -20,6 +20,21 @@ describe("folding stage groups into campaign, ad set and ad counts", () => {
         { adId: "a2", ...ZERO, QUALIFIED: 1, TARGET: 1 },
       ],
     });
+  });
+
+  it("counts custom column leads by column id beside the stages", () => {
+    const groups: StageGroup[] = [
+      { campaignId: "c1", adId: "a1", stage: null, columnId: "won", count: 2 },
+      { campaignId: "c1", adId: "a2", stage: null, columnId: "won", count: 1 },
+      { campaignId: "c1", adId: "a2", stage: null, columnId: "lost", count: 1 },
+      { campaignId: "c1", adId: "a2", stage: "NEW", count: 1 },
+    ];
+
+    const folded = foldBoardStageCounts(groups, new Map([["a1", "s1"], ["a2", "s1"]]));
+
+    expect(folded.campaigns).toEqual([{ campaignId: "c1", ...ZERO, NEW: 1, columns: { won: 3, lost: 1 } }]);
+    expect(folded.adSets).toEqual([{ adSetId: "s1", ...ZERO, NEW: 1, columns: { won: 3, lost: 1 } }]);
+    expect(folded.ads[0]).toEqual({ adId: "a1", ...ZERO, columns: { won: 2 } });
   });
 
   it("counts a lead that names no campaign nowhere", () => {

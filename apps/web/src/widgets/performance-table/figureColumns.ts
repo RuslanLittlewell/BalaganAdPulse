@@ -2,7 +2,7 @@ import { METRIC_COLUMNS, type Performance } from "@/entities/campaign/index.js";
 import { t } from "@/shared/config/index.js";
 import { formatCount, formatPercent, type Currency, type SortValue } from "@/shared/lib/index.js";
 
-export const COLUMN_GROUPS = ["reach", "clicks", "leads", "quality", "sales"] as const;
+export const COLUMN_GROUPS = ["reach", "clicks", "leads", "quality", "sales", "stages"] as const;
 export type ColumnGroup = (typeof COLUMN_GROUPS)[number];
 
 export type ExtraFigures = Record<string, number | string | null>;

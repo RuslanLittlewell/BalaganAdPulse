@@ -23,22 +23,24 @@ export function placementOf(stage: string): { stage: LeadStage; columnId: null }
 }
 export type StageCounts = Record<LeadStage, number>;
 export type ProjectStageCounts = { projectId: string } & StageCounts;
+export type BoardCounts = StageCounts & { columns: Record<string, number> };
 export interface BoardStageCounts {
-  campaigns: ({ campaignId: string } & StageCounts)[];
-  adSets: ({ adSetId: string } & StageCounts)[];
-  ads: ({ adId: string } & StageCounts)[];
+  campaigns: ({ campaignId: string } & BoardCounts)[];
+  adSets: ({ adSetId: string } & BoardCounts)[];
+  ads: ({ adId: string } & BoardCounts)[];
 }
-export interface StageGroup { campaignId: string | null; adId: string | null; stage: LeadStage; count: number }
+export interface StageGroup { campaignId: string | null; adId: string | null; stage: LeadStage | null; columnId?: string | null; count: number }
 export function emptyStageCounts(): StageCounts {
   return Object.fromEntries(LEAD_STAGES.map(stage => [stage, 0])) as StageCounts;
 }
-function tally(groups: readonly StageGroup[], keyOf: (group: StageGroup) => string | null | undefined): [string, StageCounts][] {
-  const rows = new Map<string, StageCounts>();
+function tally(groups: readonly StageGroup[], keyOf: (group: StageGroup) => string | null | undefined): [string, BoardCounts][] {
+  const rows = new Map<string, BoardCounts>();
   for (const group of groups) {
     const key = keyOf(group);
     if (key == null) continue;
-    const row = rows.get(key) ?? emptyStageCounts();
-    row[group.stage] += group.count;
+    const row = rows.get(key) ?? { ...emptyStageCounts(), columns: {} };
+    if (group.stage) row[group.stage] += group.count;
+    else if (group.columnId) row.columns[group.columnId] = (row.columns[group.columnId] ?? 0) + group.count;
     rows.set(key, row);
   }
   return [...rows].sort(([a], [b]) => a.localeCompare(b));

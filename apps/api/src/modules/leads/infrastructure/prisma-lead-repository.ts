@@ -211,11 +211,11 @@ export class PrismaLeadRepository implements LeadRepository {
   }
   async boardStageCounts(actor: ActorContext, board: string, window: ArrivalWindow) {
     const groups = await this.prisma.lead.groupBy({
-      by:['campaignId','adId','stage'],
-      where:{...visibleLeads(actor), projectId:board, stage:{not:null}, AND:[arrivedIn(window)]},
+      by:['campaignId','adId','stage','columnId'],
+      where:{...visibleLeads(actor), projectId:board, AND:[arrivedIn(window)]},
       _count:{_all:true},
     });
-    const counted = groups.flatMap(({campaignId, adId, stage, _count}) => stage ? [{campaignId, adId, stage, count:_count._all}] : []);
+    const counted = groups.map(({campaignId, adId, stage, columnId, _count}) => ({campaignId, adId, stage, columnId, count:_count._all}));
     const adIds = [...new Set(counted.flatMap(({adId}) => adId ? [adId] : []))];
     const ads = adIds.length === 0 ? [] : await this.prisma.ad.findMany({where:{id:{in:adIds}}, select:{id:true, adSetId:true}});
     return foldBoardStageCounts(counted, new Map(ads.map(ad => [ad.id, ad.adSetId])));

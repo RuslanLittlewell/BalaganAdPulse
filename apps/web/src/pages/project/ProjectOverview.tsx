@@ -19,7 +19,7 @@ import {
   hasMixedResults, totalPerformance, useProjectCampaigns, useProjectSummary, EMPTY_PERFORMANCE,
 } from "@/entities/campaign/index.js";
 import { ACTIVE_TASK_COLUMNS, useTasks } from "@/entities/task/index.js";
-import { crmTotalsOf, useBoardStageCounts, useProjectCrmFigures } from "@/entities/lead/index.js";
+import { crmTotalsOf, useBoardStageCounts, useLeadColumns, useProjectCrmFigures } from "@/entities/lead/index.js";
 import { kpiInputOf, MANUAL_KPI, pastKpiMonth, useProjectKpis, type KpiAccount } from "@/entities/kpi/index.js";
 import { tilesOf, useChooseSummaryTiles, useSummaryTiles } from "@/entities/summary-tiles/index.js";
 import { PeriodControl, compareRange, usePeriod } from "@/features/period/index.js";
@@ -32,7 +32,7 @@ import { useMembers } from "@/entities/membership/index.js";
 import { TaskList } from "@/widgets/task-list/index.js";
 import { PerformanceSummary } from "@/widgets/agency-overview/index.js";
 import {
-  CAMPAIGN_LEAD_STAGES, campaignCrm, crmColumns, crmFigures, crmStageColumns, crmStageFigures,
+  campaignCrm, crmBoardColumns, crmBoardFigures, crmColumns, crmFigures,
   PerformanceColumns, PerformanceTable, resultTypeColumns, sumCrm, type PerformanceRow,
 } from "@/widgets/performance-table/index.js";
 import { CampaignKpiStrip, type CampaignKpiItem } from "@/widgets/campaign-kpi-strip/index.js";
@@ -73,6 +73,7 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
   const crmReport = useProjectCrmFigures(range, { enabled: countsLeads });
   const previousCrmFigures = useProjectCrmFigures(previousRange, { enabled: countsLeads });
   const shared = useShareScope();
+  const boardColumns = useLeadColumns(countsLeads ? projectId : undefined);
   const readsKpi = useCan("read", "kpi") || shared !== null;
   const projectKpis = useProjectKpis(readsKpi ? projectId : undefined, pastKpiMonth(range));
   const tiles = useSummaryTiles(
@@ -166,9 +167,9 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
   const countsByCampaign = new Map(
     (stageCounts.data?.campaigns ?? []).map((counts) => [counts.campaignId, counts]),
   );
-  const stageFiguresOf = (campaignIds: readonly string[]) =>
+  const stageFiguresOf = (campaignIds: readonly string[], spend: number) =>
     countsLeads
-      ? crmStageFigures(campaignIds.map((id) => countsByCampaign.get(id)), CAMPAIGN_LEAD_STAGES)
+      ? crmBoardFigures(campaignIds.map((id) => countsByCampaign.get(id)), boardColumns.data, spend)
       : {};
 
   const crmOf = (campaignId: string) => campaignCrm(crmReport.data, project.id, campaignId);
@@ -183,7 +184,7 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
     performance: campaign.performance,
     extra: {
       ...resultTypeFiguresOf(campaign.performance, offeredTypes),
-      ...stageFiguresOf([campaign.id]),
+      ...stageFiguresOf([campaign.id], campaign.performance.spend),
       ...crmCellsOf([campaign.id], campaign.performance.spend),
     },
     mixedResults: hasMixedResults(campaign.performance.resultTypes),
@@ -209,7 +210,7 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
     tableKey: chosen ? `campaigns:${chosen}` : "campaigns",
     inheritFrom: "campaigns",
     extraColumns: countsLeads
-      ? [...resultTypeColumns(offeredTypes), ...crmColumns(), ...crmStageColumns(CAMPAIGN_LEAD_STAGES)]
+      ? [...resultTypeColumns(offeredTypes), ...crmColumns(), ...crmBoardColumns(boardColumns.data)]
       : resultTypeColumns(offeredTypes),
   };
 
@@ -362,7 +363,7 @@ export function ProjectOverview({ project, previewing }: { project: Project; pre
                 totals={totals}
                 totalsExtra={{
                   ...resultTypeFiguresOf(totals, offeredTypes),
-                  ...stageFiguresOf(listed.map((campaign) => campaign.id)),
+                  ...stageFiguresOf(listed.map((campaign) => campaign.id), totals.spend),
                   ...crmCellsOf(listed.map((campaign) => campaign.id), totals.spend),
                 }}
                 totalsMixedResults={hasMixedResults(totals.resultTypes)}

@@ -800,6 +800,8 @@ export const ru = {
   "table.group.leads": "Лиды",
   "table.group.quality": "Качество · CRM",
   "table.group.sales": "Продажи · CRM",
+  "table.group.stages": "Этапы CRM",
+  "crm.column.cost": "Цена: {name}",
   "table.minimumColumns": "Минимум 2 столбца",
   "channel.META": "Meta",
   "channel.GOOGLE": "Google Ads",
